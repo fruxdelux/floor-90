@@ -1,8 +1,8 @@
 /* Screens, guided session and saved progress. All data stays in this browser on this phone. */
 (function () {
   const P = PROGRAM, KEY = 'floor90-v1', $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet');
-  const fresh = () => ({ v: 1, current: 1, done: {}, log: [], swaps: {}, sound: true, vibrate: true, safetyOk: false, active: null, gapOk: '' });
-  let S = load(), play = null;
+  const fresh = () => ({ v: 1, current: 1, done: {}, log: [], swaps: {}, off: [], sound: true, vibrate: true, safetyOk: false, active: null, gapOk: '' });
+  let S = load(), play = null, month = '';
 
   /* ---------- saved data ---------- */
   function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -15,6 +15,7 @@
     for (const [k, v] of Object.entries(x.swaps || {})) if (Object.hasOwn(EXERCISES, k) && P.chain(k).includes(v)) s.swaps[k] = v;
     ['sound', 'vibrate', 'safetyOk'].forEach(k => { if (typeof x[k] === 'boolean') s[k] = x[k]; });
     const a = x.active; if (a && day(a.day) && (a.slot === 'am' || a.slot === 'pm') && Number.isInteger(a.step) && a.step >= 0 && a.step < 20 && Array.isArray(a.did)) s.active = { day: a.day, slot: a.slot, step: a.step, did: a.did.filter(n => Number.isInteger(n) && n >= 0 && n < 20) };
+    if (Array.isArray(x.off)) s.off = [...new Set(x.off.filter(date))];
     if (date(x.gapOk)) s.gapOk = x.gapOk;
     return s;
   }
@@ -23,7 +24,7 @@
   const isDone = (d, slot) => !!S.done[d + '-' + slot], bothDone = d => isDone(d, 'am') && isDone(d, 'pm');
   const finished = () => { for (let d = 1; d <= P.DAYS; d++) if (!bothDone(d)) return false; return true; };
   function complete(day, slot) {
-    S.done[day + '-' + slot] = today(); S.log.push({ day, slot, date: today() }); S.active = null;
+    S.done[day + '-' + slot] = today(); S.log.push({ day, slot, date: today() }); S.active = null; S.off = S.off.filter(x => x !== today());
     while (bothDone(S.current) && S.current < P.DAYS) S.current++;
     save();
   }
@@ -83,12 +84,40 @@
     else if (restNow) note = `<div class="note"><p><b>Day ${d - 1} is done. Rest now.</b> Your muscles get stronger while you rest. Day ${d} is for tomorrow.</p></div>`;
     else if (gap >= 7 && S.gapOk !== last) note = `<div class="note"><p><b>Welcome back.</b> Your last session was ${gap} days ago. ${d > 7 ? 'Going back one week makes the restart easier.' : 'Just carry on, and pick easier options if you need them.'}</p>${d > 7 ? `<button data-x="back7">Go back to day ${d - 7}</button>` : ''}<button data-x="gapok">Carry on with day ${d}</button></div>`;
     else if (oldHalf && d < P.DAYS) note = `<div class="note"><p>The ${slotName(halfSlot).toLowerCase()} session of day ${d} is still open. Do it now, or move on. Both are fine.</p><button data-x="next">Move on to day ${d + 1}</button></div>`;
-    const first = !isDone(d, 'am') ? 'am' : 'pm';
+    const first = !isDone(d, 'am') ? 'am' : 'pm', isOff = S.off.includes(today()), trained = S.log.some(e => e.date === today());
+    if (isOff) note = `<div class="note"><p><b>Marked: you can't train today.</b> That's fine. Day ${d} waits for you.</p><button data-x="offundo">Undo, I can train</button></div>` + note;
     view.innerHTML = `<h1>Day ${d} of 90</h1><p class="soft">Week ${i.week}${i.light ? ', a lighter week on purpose' : d % 7 === 0 ? ', easy day' : ''}</p>
       <div class="bar" role="progressbar" aria-label="Plan finished" aria-valuemin="0" aria-valuemax="180" aria-valuenow="${count}"><i></i></div>${note}
       ${['am', 'pm'].map(s => sessionCard(d, s, s === first && !restNow && !S.active)).join('')}
+      ${isOff || trained ? '' : '<button class="wide" data-x="off">I can\'t today</button>'}
       <p class="soft">${count} of 180 sessions done. Stop if you feel sharp pain, dizziness or chest pain. Keep the floor dry.</p>`;
     $('.bar i').style.width = count / 1.8 + '%';
+  }
+
+  /* ---------- calendar ---------- */
+  // Real dates. A date counts as missed only after it has passed, and only from the first date the app knows about.
+  function dayState(date, start) {
+    const n = new Set(S.log.filter(e => e.date === date).map(e => e.day + e.slot)).size;
+    if (n) return n > 1 ? 'two' : 'one';
+    if (S.off.includes(date)) return 'off';
+    return start && date >= start && date < today() ? 'missed' : '';
+  }
+  function drawCalendar() {
+    const now = today().slice(0, 7), start = [...S.log.map(e => e.date), ...S.off].sort()[0] || '', firstMonth = start && start < today() ? start.slice(0, 7) : now;
+    if (!month || month > now || month < firstMonth) month = now;
+    const [y, m] = month.split('-').map(Number), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, len = new Date(y, m, 0).getDate();
+    const mark = { two: '✓✓', one: '✓', off: '–', missed: '✕', '': '' }, word = { two: 'trained, 2 workouts or more', one: 'trained, 1 workout', off: 'could not train', missed: 'missed', '': 'nothing marked' }, n = { two: 0, one: 0, off: 0, missed: 0, '': 0 };
+    let cells = '<span></span>'.repeat(lead);
+    for (let d = 1; d <= len; d++) {
+      const date = `${month}-${String(d).padStart(2, '0')}`, s = dayState(date, start); n[s]++;
+      cells += `<div class="cell ${s} ${date === today() ? 'today' : ''}" role="img" aria-label="${d}${date === today() ? ', today' : ''}, ${word[s]}">${d}<b>${mark[s]}</b></div>`;
+    }
+    const key = (s, t) => `<li><span class="cell ${s}"><b>${mark[s]}</b></span>${t}</li>`;
+    view.innerHTML = `<h1>Calendar</h1><div class="month"><button data-x="month" data-v="-1" aria-label="Previous month" ${month <= firstMonth ? 'disabled' : ''}>‹</button><h2>${new Date(y, m - 1, 1).toLocaleDateString('en', { month: 'long', year: 'numeric' })}</h2><button data-x="month" data-v="1" aria-label="Next month" ${month >= now ? 'disabled' : ''}>›</button></div>
+      <div class="cal">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(t => `<span class="wd">${t}</span>`).join('')}${cells}</div>
+      <p class="amount" id="sum">Trained ${n.two + n.one}, missed ${n.missed}, couldn't ${n.off}</p>
+      <ul class="key">${key('two', '2 workouts')}${key('one', '1 workout')}${key('missed', 'Missed')}${key('off', "Couldn't train")}</ul>
+      <p class="soft">Missed days don't change your plan. It waits for you.</p>`;
   }
 
   /* ---------- 90 days ---------- */
@@ -248,6 +277,8 @@
     next: () => { S.current++; while (bothDone(S.current) && S.current < P.DAYS) S.current++; save(); draw(); },
     back7: () => setDay(S.current - 7), repeat: () => setDay(64), setday: v => setDay(+v), gapok: () => { S.gapOk = S.log[S.log.length - 1].date; save(); draw(); },
     sound: () => { S.sound = !S.sound; save(); drawMore(); }, vibrate: () => { S.vibrate = !S.vibrate; save(); drawMore(); if (S.vibrate) buzz(80); },
+    off: () => { if (!S.off.includes(today())) S.off.push(today()); save(); draw(); }, offundo: () => { S.off = S.off.filter(x => x !== today()); save(); draw(); },
+    month: v => { const [y, m] = month.split('-').map(Number), d = new Date(y, m - 1 + +v, 1); month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; drawCalendar(); },
     export: exportFile, noswap: () => { S.swaps = {}; save(); drawMore(); },
     reset: () => ask('Delete all progress?', 'All check marks and choices on this phone will be deleted. This cannot be undone. Save a copy first if you are not sure.', 'Yes, delete everything', () => { const ok = S.safetyOk; S = fresh(); S.safetyOk = ok; save(); nav('#today'); }, 'Keep my progress'),
     main: () => { if (play.work) { play.did.add(play.i); go(play.i + 1, false); } else go(play.i, true); if (play && !play.over && play.paused) pause(false); },
@@ -265,13 +296,13 @@
     if (sheet.open) sheet.close();
     if (h === '#play') { if (play) return drawPlay(); return location.replace('#today'); }
     if (play) stopPlay(); // the phone's back button leaves a session; its place is already saved
-    if (m && +m[1] >= 1 && +m[1] <= P.DAYS) m[2] ? drawPreview(+m[1], m[2]) : drawDay(+m[1]); else if (h === '#plan') drawPlan(); else if (h === '#more') drawMore(); else drawToday();
+    if (m && +m[1] >= 1 && +m[1] <= P.DAYS) m[2] ? drawPreview(+m[1], m[2]) : drawDay(+m[1]); else if (h === '#plan') drawPlan(); else if (h === '#calendar') { month = ''; drawCalendar(); } else if (h === '#more') drawMore(); else drawToday();
     if (h !== '#plan') view.scrollTop = 0;
     document.querySelectorAll('#nav a').forEach(a => { const on = a.hash === h || (!!m && a.hash === (m[2] && +m[1] === S.current ? '#today' : '#plan')); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   }
   window.addEventListener('hashchange', draw);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { if (play && !play.over) pause(true); } else if (play && !play.over && !play.paused) keepAwake(true); else if (!play && (location.hash || '#today') === '#today') draw();
+    if (document.visibilityState === 'hidden') { if (play && !play.over) pause(true); } else if (play && !play.over && !play.paused) keepAwake(true); else if (!play && ['#today', '#calendar'].includes(location.hash || '#today')) draw();
   });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   draw();

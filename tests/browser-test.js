@@ -78,6 +78,19 @@ const ok = (n, extra = '') => console.log('PASS ', n, extra);
     await c.close();
   }
 
+  // calendar: progress saved by the first version (no 'off' list) is kept; trained, missed and "can't today" dates
+  for (const [w, h] of [[390, 844], [360, 740]]) { const c = await context(w, h), p = await c.newPage(), cell = d => p.locator(`.cal .cell[aria-label^="${d},"]`).getAttribute('aria-label');
+    await p.clock.install({ time: new Date('2026-12-16T07:00:00') }); await p.goto(url);
+    const old = { v: 1, current: 3, done: { '1-am': '2026-11-29', '1-pm': '2026-11-29', '2-am': '2026-12-12', '2-pm': '2026-12-14' }, log: [{ day: 1, slot: 'am', date: '2026-11-29' }, { day: 1, slot: 'pm', date: '2026-11-29' }, { day: 2, slot: 'am', date: '2026-12-12' }, { day: 2, slot: 'pm', date: '2026-12-14' }], swaps: {}, sound: true, vibrate: true, safetyOk: true, active: null, gapOk: '' };
+    await p.evaluate(([k, x]) => localStorage.setItem(k, JSON.stringify(x)), [KEY, old]); await p.reload(); await p.waitForSelector('text=Day 3 of 90'); await noOverflow(p, 'today with button');
+    await tap(p, "I can't today"); await p.waitForSelector('text=Day 3 waits for you'); let s = await state(p); assert.deepEqual(s, { ...old, off: ['2026-12-16'] }); await shot(p, `cant-today-${w}x${h}`);
+    await p.click('#nav >> text=Calendar'); await noOverflow(p, 'calendar'); await shot(p, `calendar-${w}x${h}`);
+    assert.equal(await cell(12), '12, trained, 1 workout'); assert.equal(await cell(13), '13, missed'); assert.equal(await cell(16), '16, today, could not train'); assert.equal(await cell(17), '17, nothing marked'); assert.equal(await p.locator('#sum').textContent(), "Trained 2, missed 13, couldn't 1");
+    await p.getByRole('button', { name: 'Previous month' }).click(); assert.equal(await cell(28), '28, nothing marked'); assert.equal(await cell(29), '29, trained, 2 workouts or more'); assert.equal(await cell(30), '30, missed'); assert(await p.getByRole('button', { name: 'Previous month' }).isDisabled());
+    await p.click('#nav >> text=Today'); await tap(p, 'Undo, I can train'); assert.deepEqual((await state(p)).off, []); await tap(p, "I can't today");
+    await tap(p, 'Open morning'); await tap(p, 'Start'); while (await p.locator('.play').count()) { await tap(p, 'Start now'); await tap(p, 'Done'); } await tap(p, 'Back to Today'); s = await state(p); assert(s.off.length === 0 && s.done['3-am'] === '2026-12-16'); assert.equal(await p.getByRole('button', { name: "I can't today" }).count(), 0);
+    ok(`${w}x${h} calendar, can't today, undo, and old progress kept`); await c.close(); }
+
   // last day, finished plan, sessions on harder days
   { const c = await context(360, 740), p = await c.newPage(); await p.goto(url);
     await p.evaluate(k => { const x = { v: 1, current: 90, done: {}, log: [], safetyOk: true }; for (let d = 1; d <= 90; d++) for (const t of ['am', 'pm']) if (d < 90 || t === 'am') x.done[d + '-' + t] = '2026-12-01'; localStorage.setItem(k, JSON.stringify(x)); }, KEY);

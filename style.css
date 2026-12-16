@@ -36,6 +36,12 @@ body.playing #nav { display: none; }
 .dots { display: flex; gap: 5px; } .dots i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--soft); } .dots i.on { background: var(--mark); border-color: var(--mark); }
 .wk { display: flex; justify-content: space-between; margin: 18px 0 6px; font-weight: 700; } .wk span { color: var(--soft); font-weight: 400; }
 
+.month { display: flex; align-items: center; justify-content: space-between; margin: 12px 0; } .month h2 { margin: 0; } .month button { font-size: 28px; line-height: 1; width: 60px; } button:disabled { opacity: .35; cursor: default; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 16px; } .wd { text-align: center; color: var(--soft); font-size: 16px; }
+.cell { min-height: 50px; border: 2px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; } .cell b { min-height: 20px; font-size: 17px; }
+.cell.two { background: var(--mark); border-color: var(--mark); color: var(--dark); } .cell.one { border-color: var(--mark); color: var(--mark); } .cell.missed { border-color: #ff8f7a; color: #ff8f7a; } .cell.off { border-color: var(--rest); color: var(--rest); } .cell.today { outline: 3px solid var(--ink); outline-offset: 1px; }
+.key { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .key li { display: flex; align-items: center; gap: 10px; } .key .cell { width: 40px; min-height: 36px; flex: none; }
+
 dialog { color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 20px; padding: 18px; width: min(94vw, 540px); max-height: 92vh; overflow-y: auto; }
 dialog::backdrop { background: rgba(0, 0, 0, .7); } dialog h2 { margin-top: 0; font-size: 26px; } dialog .draw { height: 220px; background: var(--panel); border-radius: 14px; padding: 10px; margin-bottom: 14px; }
 dialog button { width: 100%; margin-top: 8px; } dialog button + p { margin-top: 12px; } dialog button + h2, dialog p + h2 { margin-top: 18px; font-size: 22px; }
