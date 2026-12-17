@@ -3,6 +3,7 @@
   const TRACKS = { 1: { file: 'music/track-1.m4a', loop: [0.5, 96.5] }, 2: { file: 'music/track-2.m4a', loop: [0.5, 100.5] } }; // loop points in seconds, see music/MUSIC.md
   const LEVEL = { 1: 0.12, 2: 0.25, 3: 0.45 };
   let ctx = null, out = null, low = null, src = null, bufTrack = 0, loading = null, want = null, pos = 0, since = 0, vol = 2, dips = 0;
+  const until = { beep: 0, voice: 0 }; // when each of them no longer needs quiet music
 
   function fetchTrack(track) {
     if (loading && loading.track === track) return loading;
@@ -29,8 +30,10 @@
   const pause = () => { want = null; halt(0.12); };
   const stop = () => { want = null; halt(0.8); pos = 0; };
   function volume(level) { vol = level; if (src) out.gain.setTargetAtTime(LEVEL[vol], ctx.currentTime, 0.08); }
-  function duck(seconds, depth = 0.4) { // about 8 dB quieter under a beep, then softly back
-    if (!src) return; dips++; const t = ctx.currentTime; low.gain.cancelScheduledValues(t); low.gain.setTargetAtTime(depth, t, 0.01); low.gain.setTargetAtTime(1, t + seconds + 0.08, 0.1);
+  function duck(seconds, who = 'beep') { // about 8 dB quieter under a beep, 12 dB under the voice, then softly back. 0 seconds = finished
+    if (!src) return; const t = ctx.currentTime; if (!seconds && until[who] <= t) return; if (seconds) dips++;
+    until[who] = seconds ? t + seconds + 0.08 : t; const end = Math.max(until.beep, until.voice);
+    low.gain.cancelScheduledValues(t); if (end > t) low.gain.setTargetAtTime(until.voice > t ? 0.25 : 0.4, t, 0.01); low.gain.setTargetAtTime(1, end, 0.1);
   }
   const state = () => ({ playing: !!src, track: bufTrack, vol, dips, level: out ? out.gain.value : 0, duck: low ? low.gain.value : 1, at: src ? pos + ctx.currentTime - since : pos, loop: !!src && src.loop, ends: src && [src.loopStart, src.loopEnd], context: ctx ? ctx.state : 'none' });
   window.MUSIC = { play, pause, stop, volume, duck, state };

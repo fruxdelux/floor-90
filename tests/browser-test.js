@@ -10,6 +10,7 @@ const ok = (n, extra = '') => console.log('PASS ', n, extra);
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', args: ['--disable-gpu'] });
   const context = async (w, h) => {
     const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, acceptDownloads: true });
+    await c.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true })); // no real voice from this computer; see voice-test.js
     c.on('page', p => { p.on('console', m => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); }); p.on('pageerror', e => problems.push(e.message)); p.on('request', q => { if (!q.url().startsWith(url) && !/^(blob|data):/.test(q.url())) foreign.push(q.url()); }); });
     return c;
   };
@@ -69,7 +70,7 @@ const ok = (n, extra = '') => console.log('PASS ', n, extra);
     await p.click('text=Today'); await tap(p, 'Carry on with day 38'); await p.waitForSelector('text=Day 38 of 90'); assert(!(await p.locator('text=Welcome back').count())); ok(`${tag} an 11-day break keeps the plan at day 38`);
 
     // export, reset, import
-    await p.click('text=More'); await noOverflow(p, 'more'); await shot(p, `more-${tag}`);
+    await p.click('text=More'); await noOverflow(p, 'more'); await shot(p, `more-${tag}`); await p.evaluate(() => document.querySelector('[data-x=voice]').scrollIntoView({ block: 'center' })); await shot(p, `more-voice-${tag}`);
     const [dl] = await Promise.all([p.waitForEvent('download'), tap(p, 'Save a copy to a file')]); const file = path.join(os.tmpdir(), `floor90-${process.pid}-${w}.json`); await dl.saveAs(file); const saved = await state(p);
     await tap(p, 'Delete all progress'); await tap(p, 'Keep my progress'); assert.deepEqual(await state(p), saved);
     await tap(p, 'Delete all progress'); await tap(p, 'Yes, delete everything'); await p.waitForSelector('text=Day 1 of 90'); assert.equal(Object.keys((await state(p)).done).length, 0);
@@ -83,7 +84,7 @@ const ok = (n, extra = '') => console.log('PASS ', n, extra);
     await p.clock.install({ time: new Date('2026-12-16T07:00:00') }); await p.goto(url);
     const old = { v: 1, current: 3, done: { '1-am': '2026-11-29', '1-pm': '2026-11-29', '2-am': '2026-12-12', '2-pm': '2026-12-14' }, log: [{ day: 1, slot: 'am', date: '2026-11-29' }, { day: 1, slot: 'pm', date: '2026-11-29' }, { day: 2, slot: 'am', date: '2026-12-12' }, { day: 2, slot: 'pm', date: '2026-12-14' }], swaps: {}, sound: true, vibrate: true, safetyOk: true, active: null, gapOk: '' };
     await p.evaluate(([k, x]) => localStorage.setItem(k, JSON.stringify(x)), [KEY, old]); await p.reload(); await p.waitForSelector('text=Day 3 of 90'); await noOverflow(p, 'today with button');
-    await tap(p, "I can't today"); await p.waitForSelector('text=Day 3 waits for you'); let s = await state(p); assert.deepEqual(s, { ...old, off: ['2026-12-16'], music: true, vol: 2, track: 1 }); await shot(p, `cant-today-${w}x${h}`);
+    await tap(p, "I can't today"); await p.waitForSelector('text=Day 3 waits for you'); let s = await state(p); assert.deepEqual(s, { ...old, off: ['2026-12-16'], music: true, vol: 2, track: 1, voice: true }); await shot(p, `cant-today-${w}x${h}`);
     await p.click('#nav >> text=Calendar'); await noOverflow(p, 'calendar'); await shot(p, `calendar-${w}x${h}`);
     assert.equal(await cell(12), '12, trained, 1 workout'); assert.equal(await cell(13), '13, missed'); assert.equal(await cell(16), '16, today, could not train'); assert.equal(await cell(17), '17, nothing marked'); assert.equal(await p.locator('#sum').textContent(), "Trained 2, missed 13, couldn't 1");
     await p.getByRole('button', { name: 'Previous month' }).click(); assert.equal(await cell(28), '28, nothing marked'); assert.equal(await cell(29), '29, trained, 2 workouts or more'); assert.equal(await cell(30), '30, missed'); assert(await p.getByRole('button', { name: 'Previous month' }).isDisabled());

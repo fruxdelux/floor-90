@@ -9,7 +9,8 @@ for (let d = 1; d <= 5; d++) for (const t of ['am', 'pm']) { const date = `2026-
   const server = await serve(0), url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', args: ['--disable-gpu', '--mute-audio'] });
   const open = async (o = {}) => {
-    const c = await browser.newContext({ viewport: { width: o.w || 360, height: o.h || 740 }, isMobile: true, hasTouch: true, reducedMotion: o.calm ? 'reduce' : 'no-preference' }), p = await c.newPage();
+    const c = await browser.newContext({ viewport: { width: o.w || 360, height: o.h || 740 }, isMobile: true, hasTouch: true, reducedMotion: o.calm ? 'reduce' : 'no-preference' }); await c.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true })); // no real voice from this computer; see voice-test.js
+    const p = await c.newPage();
     p.on('console', m => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); }); p.on('pageerror', e => problems.push(e.message)); p.on('request', q => { if (!q.url().startsWith(url) && !/^(blob|data):/.test(q.url())) foreign.push(q.url()); });
     if (o.time) await p.clock.install({ time: new Date(o.time) }); await p.goto(url);
     if (o.saved) { await p.evaluate(([k, x]) => localStorage.setItem(k, JSON.stringify(x)), [KEY, o.saved]); await p.reload(); } return p;
@@ -20,7 +21,7 @@ for (let d = 1; d <= 5; d++) for (const t of ['am', 'pm']) { const date = `2026-
 
   { // saved progress of the previous version
     const p = await open({ time: '2026-12-16T07:00:00', saved: OLD }); await p.waitForSelector('text=Day 6 of 90'); await p.click('text=More'); await p.waitForSelector('text=Music: on');
-    await tap(p, 'Vibration: on'); assert.deepEqual(await state(p), { ...OLD, vibrate: false, music: true, vol: 2, track: 1 }); await tap(p, 'Vibration: off');
+    await tap(p, 'Vibration: on'); assert.deepEqual(await state(p), { ...OLD, vibrate: false, music: true, vol: 2, track: 1, voice: true }); await tap(p, 'Vibration: off');
     await p.reload(); assert.deepEqual(progress(await state(p)), progress(OLD)); ok('progress saved by the previous version is kept, music settings get their defaults');
 
     // undo inside a workout
@@ -63,6 +64,7 @@ for (let d = 1; d <= 5; d++) for (const t of ['am', 'pm']) { const date = `2026-
     assert(rows.filter((r, i) => r.cue.startsWith(r.label)).length > 84, 'label and big counter agree'); ok('push-up: lowest at the end of "Down", highest at each new repetition', `${lows.length} reps in 9 s, tempo 2-0-1`);
     await p.clock.runFor(900); await tap(p, 'Pause'); await p.clock.runFor(60); const shape = () => p.locator('.stage').innerHTML(), a = await shape(); await p.clock.runFor(4000); assert.equal(await shape(), a); await tap(p, 'Resume'); await p.clock.runFor(500); assert.notEqual(await shape(), a); ok('the figure stops on Pause and goes on with Resume');
     await tap(p, 'How to, or easier'); const sheet = () => p.locator('#sheet .stage').innerHTML(), x = await sheet(); await p.clock.runFor(1500); assert.notEqual(await sheet(), x); await tap(p, 'Close'); const y = await sheet(); await p.clock.runFor(1500); assert.equal(await sheet(), y); ok('the how-to sheet loops while open and rests when closed');
+    await p.evaluate(() => { location.hash = '#today'; }); await p.waitForSelector('h1:text("Day")'); await p.clock.runFor(200); const frames = await p.evaluate(() => { const was = window.requestAnimationFrame; window.N = 0; window.requestAnimationFrame = f => { window.N++; return was(f); }; }) || (await p.clock.runFor(1000), await p.evaluate(() => window.N)); assert.equal(frames, 0); ok('nothing is drawn any more after leaving the workout (battery)');
     await p.evaluate(() => { location.hash = '#day-1-am'; }); await p.waitForSelector('.thumb'); const th = () => p.locator('.list').innerHTML(), t0 = await th(); await p.clock.runFor(2000); assert.equal(await th(), t0); ok('small list pictures stay still');
     const n = await p.evaluate(async () => { // every exercise, both sides and all parts, on the page itself
       const ids = Object.keys(EXERCISES).concat(Object.keys(EXERCISES).filter(k => typeof EXERCISES[k].easier === 'object').map(k => k + '#easy')), box = document.createElement('div'); document.body.append(box);

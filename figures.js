@@ -29,7 +29,7 @@
   const sideways = (ankle, sy, o, L) => { const b = body(ankle, sy, L); return Object.assign({ view: 'front', lying: 1 }, b, o(b)); };
   const wide = [[-38, 3, 'o'], [38, 3, 'o']], lieSide = (y, up) => ({ view: 'front', lying: 1, h: [-10, 11], s: [29.8, 15], hd: 4, arms: [[23, 4, [13, 21]], [72, 5]], legs: [[-10 - Math.sqrt(4340 - (y - 16) ** 2), y, 'q'], [-75.8, 5, 'q']] });
 
-  const PU = [[43, 3], [46, 3]], PIKE = { h: [-10, 70], s: [13, 37], arms: [[38, 3]], legs: [[-30, 9, 't'], [-27, 9, 't']] };
+  const PU = [[43, 3], [46, 3]], PIKE = { h: [-10, 70], s: [13, 37], hd: -108, arms: [[38, 3]], legs: [[-30, 9, 't'], [-27, 9, 't']] };
   const TAPA = low({ s: [0, 45], arms: [[-15, 3], [15, 3]] }), TAPB = low({ s: [0, 45], arms: [[-15, 3], [-9, 42]] }), TAPN = 'Seen from the front';
   const SIDEA = front({ h: [0, 61], s: [0, 101], arms: [[-3, 86], [3, 86]], legs: wide });
   const DOWN = { a: 'Start', b: 'Down' }, UP = { a: 'Start', b: 'Up' };
@@ -48,10 +48,10 @@
     'knee-push': { a: onKnees(45, PU), b: onKnees(17, PU), cap: DOWN },
     'close-push': { a: push(45, PU), b: push(17, PU), cap: DOWN, inset: { cap: 'Hands, from above', pose: top({ arms: [[30, 5, [26, 13]], [30, -5, [26, -13]]], palms: 1 }) } },
     'stagger-push': { a: push(45, [[34, 3], [53, 3]]), b: push(20.5, [[34, 3], [53, 3]]), cap: DOWN, inset: { cap: 'Hands, from above', pose: top({ arms: [[46, 19, [34, 20]], [14, -19, [19, -20]]], palms: 1 }) } },
-    'archer-push': { note: 'Seen from the front', a: low({ s: [0, 38], arms: [[-35, 3], [35, 3]] }), b: low({ s: [19, 17], arms: [[-35, 3], [35, 3]] }), cap: { a: 'Start', b: 'Down to one side' } },
-    'pike-push': { a: PIKE, b: { h: [2, 65], s: [24, 31.6], arms: PIKE.arms, legs: PIKE.legs }, cap: DOWN },
-    'downdog': { a: { h: [-12, 68], s: [12, 36], arms: PIKE.arms, legs: [[-33, 4, 'f'], [-29, 4, 'f']] } },
-    'downdog#easy': { a: { h: [-16, 60], s: [10, 29.6], arms: PIKE.arms, legs: [[-32, 11, 't'], [-29, 11, 't']] } },
+    'archer-push': { note: 'Seen from the front', a: low({ s: [0, 40], arms: [[-35, 3], [35, 3, [28, 24]]] }), b: low({ s: [17, 24], arms: [[-35, 3], [35, 3, [43, 20]]] }), cap: { a: 'Start', b: 'Down to one side' } },
+    'pike-push': { a: PIKE, b: { h: [2, 65], s: [24, 31.6], hd: -128, arms: PIKE.arms, legs: PIKE.legs }, cap: DOWN },
+    'downdog': { a: { h: [-12, 68], s: [12, 36], hd: -108, arms: PIKE.arms, legs: [[-33, 4, 'f'], [-29, 4, 'f']] } },
+    'downdog#easy': { a: { h: [-16, 60], s: [10, 29.6], hd: -118, arms: PIKE.arms, legs: [[-32, 11, 't'], [-29, 11, 't']] } },
     'shoulder-tap': { note: TAPN, a: TAPA, b: TAPB, cap: { a: 'Start', b: 'Tap' }, inset: { cap: 'From the side', pose: push(45, PU) } },
     'tap-knee': { note: TAPN, a: low({ ...TAPA, knees: 1 }), b: low({ ...TAPB, knees: 1 }), cap: { a: 'Start', b: 'Tap' }, inset: { cap: 'From the side', pose: onKnees(45, PU) } },
 
@@ -281,7 +281,7 @@
     }
     function low() { // push-up position seen from the front: the body goes away from you
       const s = K.s, P = C.far, hip = [s[0] * 0.75, s[1] * 0.58 + 2], end = K.knees ? 6 : 4.5;
-      [-1, 1].forEach(i => { const h = [hip[0] + i * 4.2, hip[1]], e = [i * 6.5 + s[0] * 0.2, end]; part(taper(h, 4.2, e, K.knees ? 3.8 : 2.6), P.skin); if (!K.knees) part(taper(e, 2.8, [e[0], 3], 2.8), P.shoe); part(taper(h, 5, mix(h, e, 0.5), 4.2), P.shorts); });
+      [-1, 1].forEach(i => { const h = [hip[0] + i * 4.2, hip[1]], e = [i * 6.5, end]; part(taper(h, 4.2, e, K.knees ? 3.8 : 2.6), P.skin); if (!K.knees) part(taper(e, 2.8, [e[0], 3], 2.8), P.shoe); part(taper(h, 5, mix(h, e, 0.5), 4.2), P.shorts); });
       part(smooth([[s[0] - 9, s[1] - 4], [hip[0] - 8, hip[1] + 1], [hip[0], hip[1] - 2.5], [hip[0] + 8, hip[1] + 1], [s[0] + 9, s[1] - 4], [s[0], s[1]]]), P.shirt);
       part(smooth([[s[0] - 14, s[1] - 1], [s[0] - 9, s[1] + 4.6], [s[0], s[1] + 5.4], [s[0] + 9, s[1] + 4.6], [s[0] + 14, s[1] - 1], [s[0] + 9.5, s[1] - 9 - K.breath], [s[0], s[1] - 10.5 - K.breath], [s[0] - 9.5, s[1] - 9 - K.breath]]), C.near.shirt);
     }

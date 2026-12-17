@@ -9,6 +9,7 @@ A 90-day bodyweight plan: 10 minutes in the morning, 10 in the evening. Plain HT
 | `figures.js` | The animated man: start and end pose of each exercise, and how he is drawn |
 | `motion.js` | Timing: one clock for the rep counter and the figure |
 | `music.js`, `music/` | Background music (loop points are in `music/MUSIC.md`) |
+| `voice.js` | "Go", "Stop. Rest." with the phone's own speech |
 | `app.js`, `style.css`, `index.html` | Screens, timer and saved progress |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline use and the home-screen icon |
 
@@ -21,4 +22,5 @@ Checks (the browser ones need Chrome and playwright-core; set `PLAYWRIGHT` to it
     node tests/check-program.js --days
     node tests/browser-test.js
     node tests/features-test.js
+    node tests/voice-test.js
     node tests/draw-sheets.js

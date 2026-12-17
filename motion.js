@@ -68,7 +68,8 @@
     if (m.inset && (s.side || 0) !== m.side) { m.side = s.side || 0; m.inset.innerHTML = F.inset(m.id, m.side); }
   }
   function run(now) {
-    frame = 0; shown = shown.filter(m => m.el.isConnected && m.el.contains(m.svg) && (!m.box || m.box.open)); // a closed sheet rests if (!shown.length) return;
+    frame = 0; shown = shown.filter(m => m.el.isConnected && m.el.contains(m.svg) && (!m.box || m.box.open)); // a closed sheet rests
+    if (!shown.length) return;
     if (now - last >= 30) { last = now; shown.forEach(paint); } // about 30 pictures a second is smooth and saves battery
     frame = requestAnimationFrame(run);
   }
