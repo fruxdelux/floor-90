@@ -1,6 +1,6 @@
 // Run: node tests/check-program.js   Checks all 180 sessions, the drawings and the easier options.
 const assert = require('assert');
-const EX = require('../exercises.js'), P = require('../program.js'), FIG = require('../figures.js');
+const EX = require('../exercises.js'), P = require('../program.js'), FIG = require('../figures.js'), MO = require('../motion.js');
 const all = [];
 for (let d = 1; d <= P.DAYS; d++) for (const slot of ['am', 'pm']) all.push(P.buildSession(d, slot));
 const results = [], test = (n, f) => { try { results.push(['PASS', n, f() || '']); } catch (e) { results.push(['FAIL', n, e.message]); process.exitCode = 1; } };
@@ -82,8 +82,31 @@ test('difficulty comes from harder moves: average level rises, reps per set do n
   const a = [1, 5, 9, 13].map(avg); assert(a[1][0] > a[0][0] && a[2][0] > a[1][0] && a[3][0] > a[2][0]); assert(a.every(y => y[1] <= 15));
   return 'average level ' + a.map(y => y[0].toFixed(2)).join(' > ') + '; most reps in a set ' + a.map(y => y[1]).join(', ');
 });
-test('drawings: no arm, leg or back has to stretch beyond its length', () => {
-  const bad = Object.keys(FIG.FIG).flatMap(id => FIG.check(id).flatMap(o => o.map(t => id + ' ' + t))); assert.equal(bad.length, 0, bad.join('; '));
+const screens = Object.keys(EX).concat(Object.keys(EX).filter(k => typeof EX[k].easier === 'object').map(k => k + '#easy')), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+test('figure: in every moment of every move, limbs keep their length, nothing jumps, floor contacts do not slide, nothing is under the floor', () => {
+  const bad = new Set(), N = 50; let low = 9, slide = 0, stretch = 0;
+  for (const id of screens) for (const o of [{}, { alt: 1 }, { side: 1 }]) {
+    if ((o.alt && !FIG.hasAlt(id)) || (o.side && !FIG.hasSides(id))) continue; let was = null; const d = FIG.get(id), moved = {}, last = FIG.skeleton(id, { ...o, p: 1 }), folded = id === 'child#easy' || id === 'cobra#easy'; // folded: forearms lie across, under the head
+    for (let i = 0; i <= N; i++) {
+      const K = FIG.skeleton(id, { ...o, p: i / N }), all = [...K.arms.map(l => [l, FIG.ARM, 'arm']), ...K.legs.map(l => [l, FIG.LEG, 'leg'])];
+      if (K.view !== 'low' && Math.abs(far(K.h, K.s) - FIG.T) > 0.1) bad.add(id + ' back');
+      all.forEach(([l, len, n], j) => {
+        if ([...l.r, ...l.m, ...l.e].some(Number.isNaN)) bad.add(id + ' NaN');
+        const seen = (folded && n === 'arm') || K.view !== 'side' || d.circle === 2 || id.startsWith('open-side'); // a limb that points towards the viewer looks shorter
+        for (const x of [far(l.r, l.m), far(l.m, l.e)]) { if (!seen) stretch = Math.max(stretch, Math.abs(x / len - 1)); if (seen ? x > len * 1.06 : Math.abs(x / len - 1) > 0.08) bad.add(`${id} ${n} ${j} length ${x.toFixed(1)}`); }
+        if (was) { const w = was[j][0]; if (far(w.m, l.m) > 8 || far(w.e, l.e) > 8) bad.add(`${id} ${n} ${j} jumps`); if (K.view !== 'top' && w.e[1] < 3.6 && l.e[1] < 3.6) { const s = Math.abs(w.e[0] - l.e[0]); moved[j] = (moved[j] || 0) + s; const end = [...last.arms, ...last.legs][j].e[1], lifts = end > 5; slide = Math.max(slide, lifts ? 0 : moved[j]); if (moved[j] > (lifts ? 6 : 0.1)) bad.add(`${id} ${n} ${j} slides ${moved[j].toFixed(1)}`);  } }
+      });
+      if (K.view !== 'top') { const y = -FIG.render(K).box[3]; low = Math.min(low, y); if (y < -2.2) bad.add(`${id} under the floor ${y.toFixed(1)}`); } was = all;
+    }
+  }
+  assert.equal(bad.size, 0, [...bad].join('; ')); return `${screens.length} screens, 51 moments each; biggest slide of a planted hand or foot ${slide.toFixed(2)}, lowest point ${low.toFixed(1)}, biggest length change ${(stretch * 100).toFixed(0)}%`;
+});
+test('figure follows the planned tempo exactly in every session', () => {
+  let n = 0;
+  for (const s of all) for (const st of s.steps.filter(x => x.reps)) { const [a, b, c] = st.tempo, len = a + b + c, e = EX[st.id], two = (st.work - (e.sides === 2 ? 5 : 0)) / e.sides;
+    for (let r = 0; r < st.reps; r++) for (const base of e.sides === 2 ? [0, two + 5] : [0]) { const t = base + r * len, w = x => MO.work(st, t + x), near = (x, y) => assert(Math.abs(x - y) < 0.01, `day ${s.day} ${st.id} rep ${r}: ${x} not ${y}`);
+      near(w(0).p, 0); near(w(a / 2).p, 0.5); near(w(a).p, 1); if (b) { near(w(a + b / 2).p, 1); assert.equal(w(a + b / 2).label, e.cue[1]); } near(w(a + b + c / 2).p, 0.5); near(w(len - 0.001).p, 0); assert.equal(w(0.01).label, e.cue[0]); assert.equal(w(len - 0.01).label, e.cue[2]); assert.equal(w(0).side, base ? 1 : 0); assert.equal(w(0.01).rep, r); n++; } }
+  return n + ' repetitions';
 });
 results.forEach(r => console.log(r.join('  ')));
 if (process.argv.includes('--days')) for (const d of [1, 45, 90]) for (const slot of ['am', 'pm']) {

@@ -55,7 +55,7 @@ const ok = (n, extra = '') => console.log('PASS ', n, extra);
     await p.evaluate(() => { location.hash = '#day-1-am'; }); await tap(p, 'Start'); await p.waitForSelector('.play');
     const bad = await p.evaluate(ids => { // put each text and drawing in the real rest screen and measure
       const out = [], v = document.querySelector('#view');
-      for (const id of ids) { const e = PROGRAM.look(id); document.querySelector('.play h1').textContent = e.name; document.querySelector('.tempo').textContent = e.how; document.querySelector('.play .draw').innerHTML = FIGURES.figure(id); const dh = document.querySelector('.play .draw').clientHeight; if (v.scrollHeight > v.clientHeight || dh < 150) out.push(id + ' ' + (v.scrollHeight - v.clientHeight) + ' drawing ' + dh); }
+      for (const id of ids) { const e = PROGRAM.look(id); document.querySelector('.play h1').textContent = e.name; document.querySelector('.tempo').textContent = e.how; MOTION.mount(document.querySelector('.play .draw'), id); const dh = document.querySelector('.play .draw').clientHeight; if (v.scrollHeight > v.clientHeight || dh < 150) out.push(id + ' ' + (v.scrollHeight - v.clientHeight) + ' drawing ' + dh); }
       return out;
     }, fit);
     assert.equal(bad.length, 0, bad.join('; ')); ok(`${tag} all ${fit.length} exercise screens fit without scrolling`);
@@ -83,7 +83,7 @@ const ok = (n, extra = '') => console.log('PASS ', n, extra);
     await p.clock.install({ time: new Date('2026-12-16T07:00:00') }); await p.goto(url);
     const old = { v: 1, current: 3, done: { '1-am': '2026-11-29', '1-pm': '2026-11-29', '2-am': '2026-12-12', '2-pm': '2026-12-14' }, log: [{ day: 1, slot: 'am', date: '2026-11-29' }, { day: 1, slot: 'pm', date: '2026-11-29' }, { day: 2, slot: 'am', date: '2026-12-12' }, { day: 2, slot: 'pm', date: '2026-12-14' }], swaps: {}, sound: true, vibrate: true, safetyOk: true, active: null, gapOk: '' };
     await p.evaluate(([k, x]) => localStorage.setItem(k, JSON.stringify(x)), [KEY, old]); await p.reload(); await p.waitForSelector('text=Day 3 of 90'); await noOverflow(p, 'today with button');
-    await tap(p, "I can't today"); await p.waitForSelector('text=Day 3 waits for you'); let s = await state(p); assert.deepEqual(s, { ...old, off: ['2026-12-16'] }); await shot(p, `cant-today-${w}x${h}`);
+    await tap(p, "I can't today"); await p.waitForSelector('text=Day 3 waits for you'); let s = await state(p); assert.deepEqual(s, { ...old, off: ['2026-12-16'], music: true, vol: 2, track: 1 }); await shot(p, `cant-today-${w}x${h}`);
     await p.click('#nav >> text=Calendar'); await noOverflow(p, 'calendar'); await shot(p, `calendar-${w}x${h}`);
     assert.equal(await cell(12), '12, trained, 1 workout'); assert.equal(await cell(13), '13, missed'); assert.equal(await cell(16), '16, today, could not train'); assert.equal(await cell(17), '17, nothing marked'); assert.equal(await p.locator('#sum').textContent(), "Trained 2, missed 13, couldn't 1");
     await p.getByRole('button', { name: 'Previous month' }).click(); assert.equal(await cell(28), '28, nothing marked'); assert.equal(await cell(29), '29, trained, 2 workouts or more'); assert.equal(await cell(30), '30, missed'); assert(await p.getByRole('button', { name: 'Previous month' }).isDisabled());
@@ -106,8 +106,8 @@ const ok = (n, extra = '') => console.log('PASS ', n, extra);
     const cdp = await c.newCDPSession(p), inst = await cdp.send('Page.getInstallabilityErrors').catch(e => ({ error: e.message })); console.log('INFO  Chrome installability report:', JSON.stringify(inst));
     const wake = await p.evaluate(async () => { if (!navigator.wakeLock) return 'not supported'; try { const l = await navigator.wakeLock.request('screen'); await l.release(); return 'granted'; } catch (e) { return e.name; } }); console.log('INFO  wake lock in this browser:', wake);
     server.closeAllConnections(); await new Promise(r => server.close(r)); await c.setOffline(true);
-    const errs = problems.length; await p.reload(); await p.waitForSelector('text=Day 1 of 90'); await tap(p, 'Open morning'); await tap(p, 'Start'); await tap(p, 'I understand'); for (let i = 0; i < 11; i++) { await tap(p, 'Start now'); await tap(p, 'Done'); } await p.waitForSelector('text=Well done');
-    const q = await c.newPage(); await q.goto(url + 'index.html'); await q.waitForSelector('text=✓ Done'); assert.equal(problems.length, errs); ok('offline: reload, full session and opening fresh, with the server stopped'); await c.close(); }
+    const errs = problems.length; await p.reload(); await p.waitForSelector('text=Day 1 of 90'); await tap(p, 'Open morning'); await tap(p, 'Start'); await tap(p, 'I understand'); await p.waitForFunction(() => MUSIC.state().playing); for (let i = 0; i < 11; i++) { await tap(p, 'Start now'); await tap(p, 'Done'); } await p.waitForSelector('text=Well done');
+    const q = await c.newPage(); await q.goto(url + 'index.html'); await q.waitForSelector('text=✓ Done'); assert.equal(problems.length, errs); ok('offline: music, reload, full session and opening fresh, with the server stopped'); await c.close(); }
 
   await browser.close();
   assert.deepEqual(problems, []); ok('no console errors or warnings'); assert.deepEqual(foreign, []); ok('no requests to any other address');

@@ -12,6 +12,12 @@ button.wide, .file { width: 100%; margin-bottom: 10px; }
 button:focus-visible, a:focus-visible, .file:focus-within { outline: 3px solid var(--rest); outline-offset: 2px; }
 button[aria-pressed=true] { border-color: var(--mark); }
 svg.fig { display: block; width: 100%; height: 100%; }
+/* the animated figure: step name on top, the figure, and sometimes a small second view */
+.draw { display: flex; flex-direction: column; } .step { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; line-height: 1.2; flex: none; padding: 0 4px; } .step b { color: var(--mark); font-size: 20px; } .step small { color: var(--soft); font-size: 15px; text-align: right; }
+.stage { flex: 1; min-height: 0; } .inset { flex: 0 0 36%; min-height: 0; display: flex; align-items: center; gap: 8px; border-top: 2px solid var(--line); padding-top: 4px; } .inset div { flex: 1; height: 100%; min-width: 0; } .inset small { width: 84px; font-size: 15px; line-height: 1.2; color: var(--soft); }
+.draw.beside { display: grid; grid-template: auto 1fr / 1.15fr 1fr; } .beside .step { grid-column: 1 / 3; } .beside .stage { height: 100%; } .beside .inset { flex-direction: column; border-top: 0; border-left: 2px solid var(--line); padding: 4px 0 0 8px; justify-content: center; } .beside .inset div { flex: 0 1 60%; width: 100%; } .beside .inset small { width: auto; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; } .seg.two { grid-template-columns: 1fr 1fr; } .seg button { padding: 8px 4px; } .seg button[aria-pressed=true] { color: var(--mark); } .gap { margin-top: 22px; }
+button.undo { border-color: var(--mark); color: var(--mark); }
 #nav { display: flex; border-top: 2px solid var(--line); background: var(--panel); padding-bottom: env(safe-area-inset-bottom); }
 #nav a { flex: 1; text-align: center; padding: 17px 4px; color: var(--soft); text-decoration: none; font-weight: 700; }
 #nav a[aria-current] { color: var(--mark); box-shadow: inset 0 4px var(--mark); }
@@ -43,7 +49,7 @@ body.playing #nav { display: none; }
 .key { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .key li { display: flex; align-items: center; gap: 10px; } .key .cell { width: 40px; min-height: 36px; flex: none; }
 
 dialog { color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 20px; padding: 18px; width: min(94vw, 540px); max-height: 92vh; overflow-y: auto; }
-dialog::backdrop { background: rgba(0, 0, 0, .7); } dialog h2 { margin-top: 0; font-size: 26px; } dialog .draw { height: 220px; background: var(--panel); border-radius: 14px; padding: 10px; margin-bottom: 14px; }
+dialog::backdrop { background: rgba(0, 0, 0, .7); } dialog h2 { margin-top: 0; font-size: 26px; } dialog .draw { height: 250px; background: var(--panel); border-radius: 14px; padding: 10px; margin-bottom: 14px; }
 dialog button { width: 100%; margin-top: 8px; } dialog button + p { margin-top: 12px; } dialog button + h2, dialog p + h2 { margin-top: 18px; font-size: 22px; }
 .amount { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
 
@@ -51,7 +57,7 @@ dialog button { width: 100%; margin-top: 8px; } dialog button + p { margin-top: 
 .play { height: 100%; display: flex; flex-direction: column; gap: 6px; }
 body.playing main { padding: calc(10px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom)); overflow: hidden; }
 .play header { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; color: var(--soft); }
-.play header button { min-height: 48px; padding: 4px 16px; }
+.play header button { min-height: 48px; padding: 4px 14px; } #left { white-space: nowrap; } #tune { margin-left: auto; min-width: 78px; white-space: nowrap; } #tune[aria-pressed=false] { color: var(--soft); }
 .play .bar { margin: 0; flex: none; }
 .state { font-size: 20px; font-weight: 700; color: var(--mark); } .resting .state, .resting #count { color: var(--rest); }
 .play h1 { font-size: 30px; margin: 0; }
@@ -61,5 +67,5 @@ body.playing main { padding: calc(10px + env(safe-area-inset-top)) 14px calc(12p
 #cue { font-size: 30px; line-height: 1.1; font-weight: 800; text-align: right; } #cue small { display: block; font-size: 19px; font-weight: 700; color: var(--soft); margin-top: 4px; }
 .tempo { font-size: 18px; color: var(--soft); min-height: 25px; }
 .tempo.how { color: var(--ink); line-height: 1.3; }
-.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .row button { min-height: 60px; padding: 6px; font-size: 19px; }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .row button { min-height: 60px; padding: 6px; font-size: 19px; } .row.last { grid-template-columns: 1fr 2fr; } .row.last button { min-height: 56px; }
 @media (max-height: 760px) { .play h1 { font-size: 26px; } #count { font-size: 70px; } .nums { min-height: 70px; } #cue { font-size: 26px; } .tempo, .tempo.how { font-size: 17px; } button.main { min-height: 62px; } .row button { min-height: 54px; } }

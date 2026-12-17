@@ -1,4 +1,4 @@
-// Run once: node tests/make-icons.js   Draws the app icons into icons/.
+// Run once: node tests/make-icons.js   Draws the app icons into icons/. The icons in use were made with the first, plain figure; running this again would change them.
 const path = require('path'), fs = require('fs');
 const { chromium } = require(process.env.PLAYWRIGHT || path.join(process.env.APPDATA, 'npm/node_modules/openclaw/node_modules/playwright-core'));
 const { figure } = require('../figures.js');
