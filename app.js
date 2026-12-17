@@ -1,7 +1,7 @@
 /* Screens, guided session and saved progress. All data stays in this browser on this phone. */
 (function () {
   const P = PROGRAM, KEY = 'floor90-v1', $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet');
-  const fresh = () => ({ v: 1, current: 1, done: {}, log: [], swaps: {}, off: [], sound: true, vibrate: true, music: true, vol: 2, track: 1, voice: true, safetyOk: false, active: null, gapOk: '' });
+  const fresh = () => ({ v: 1, current: 1, done: {}, log: [], swaps: {}, off: [], sound: true, vibrate: true, music: true, vol: 2, track: 1, voice: 'full', safetyOk: false, active: null, gapOk: '' });
   let S = load(), play = null, month = '';
 
   /* ---------- saved data ---------- */
@@ -13,7 +13,8 @@
     for (const [k, v] of Object.entries(x.done || {})) { const m = /^(\d{1,2})-(am|pm)$/.exec(k); if (m && day(+m[1]) && date(v)) s.done[+m[1] + '-' + m[2]] = v; }
     if (Array.isArray(x.log)) s.log = x.log.filter(e => e && day(e.day) && (e.slot === 'am' || e.slot === 'pm') && date(e.date)).map(e => Object.assign({ day: e.day, slot: e.slot, date: e.date }, day(e.was) ? { was: e.was } : {}));
     for (const [k, v] of Object.entries(x.swaps || {})) if (Object.hasOwn(EXERCISES, k) && P.chain(k).includes(v)) s.swaps[k] = v;
-    ['sound', 'vibrate', 'music', 'voice', 'safetyOk'].forEach(k => { if (typeof x[k] === 'boolean') s[k] = x[k]; });
+    ['sound', 'vibrate', 'music', 'safetyOk'].forEach(k => { if (typeof x[k] === 'boolean') s[k] = x[k]; });
+    if (x.voice === false || ['off', 'short', 'full'].includes(x.voice)) s.voice = x.voice || 'off'; // version 4 saved true or false; true becomes the full guide
     if ([1, 2, 3].includes(x.vol)) s.vol = x.vol; if ([1, 2].includes(x.track)) s.track = x.track;
     const a = x.active; if (a && day(a.day) && (a.slot === 'am' || a.slot === 'pm') && Number.isInteger(a.step) && a.step >= 0 && a.step < 20 && Array.isArray(a.did)) s.active = { day: a.day, slot: a.slot, step: a.step, did: a.did.filter(n => Number.isInteger(n) && n >= 0 && n < 20) };
     if (Array.isArray(x.off)) s.off = [...new Set(x.off.filter(date))];
@@ -57,6 +58,7 @@
   /* ---------- dialogs ---------- */
   function open(html, actions) {
     sheet.innerHTML = html; sheet.onclick = e => { const b = e.target.closest('[data-a]'); if (b) { const f = actions[b.dataset.a]; if (b.dataset.a !== 'stay') sheet.close(); if (f) f(b.dataset.v); } };
+    if (play && play.run) { hold(); play.held = true; } // a sheet over the workout holds it: silence at once
     if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0;
   }
   const alertSheet = (t, p) => open(`<h2>${t}</h2><p>${p}</p><button class="main" data-a="ok">OK</button>`, {});
@@ -176,8 +178,8 @@
       <h2>Music in a workout</h2><button class="wide" data-x="music" aria-pressed="${S.music}">Music: ${S.music ? 'on' : 'off'}</button>
       <div class="seg" role="group" aria-label="Music volume">${['Quiet', 'Medium', 'Loud'].map((t, i) => `<button data-x="vol" data-v="${i + 1}" aria-pressed="${S.vol === i + 1}">${t}</button>`).join('')}</div>
       <div class="seg two" role="group" aria-label="Music track">${[1, 2].map(n => `<button data-x="track" data-v="${n}" aria-pressed="${S.track === n}">Track ${n}</button>`).join('')}</div>
-      <h2>Voice in a workout</h2><button class="wide" data-x="voice" aria-pressed="${S.voice}">Voice: ${S.voice ? 'on' : 'off'}</button><button class="wide" data-x="testvoice">Test voice</button>
-      <p class="soft">Says "Go" and "Stop. Rest." in English, with your phone's own voice.</p>
+      <h2>Voice in a workout</h2><div class="seg" role="group" aria-label="Voice">${[['off', 'Off'], ['short', 'Short'], ['full', 'Full guide']].map(([v, t]) => `<button data-x="voice" data-v="${v}" aria-pressed="${S.voice === v}">${t}</button>`).join('')}</div><button class="wide" data-x="testvoice">Test voice</button>
+      <p class="soft">${S.voice === 'full' ? 'Says what comes next, counts down, counts your reps and tells you when to change side. You can train without looking.' : S.voice === 'short' ? 'Says only "Go" and "Stop. Rest."' : 'Beeps only.'}</p>
       <h2>Your progress</h2><p class="soft">Progress is saved only on this phone. Save a copy now and then, for example before you change phones.</p>
       <button class="wide" data-x="export">Save a copy to a file</button><label class="file">Load a copy from a file<input type="file" id="file" accept="application/json,.json" hidden></label>
       <h2>Easier choices</h2><p class="soft">${Object.keys(S.swaps).length ? Object.entries(S.swaps).map(([a, b]) => `${P.look(b).name} instead of ${P.look(a).name}`).join('<br>') : 'You are doing every exercise as planned.'}</p>${Object.keys(S.swaps).length ? '<button class="wide" data-x="noswap">Go back to all planned exercises</button>' : ''}
@@ -198,64 +200,89 @@
   }
 
   /* ---------- sound, vibration, screen ---------- */
-  let ac = null, lock = null;
-  function beep(f, len = 0.12, at = 0, vol = 0.25) {
-    if (!S.sound || !ac) return;
-    const t = ac.currentTime + at + 0.03, o = ac.createOscillator(), g = ac.createGain();
-    o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
-  }
-  const tune = on => { if (on && S.music && play && !play.over && !play.paused) MUSIC.play(ac, S.track, S.vol); else MUSIC.pause(); };
-  const dip = sec => { if (S.sound) MUSIC.duck(sec); }; // the music is already lower when the beep starts (0.03 s later)
-  const tell = (text, beepEnds) => { // the beep is exactly on time, the word follows it
-    if (S.voice && text) VOICE.say(text, S.sound && ac ? beepEnds : 0, () => play && (play.over || !play.paused) && !sheet.open && document.visibilityState !== 'hidden'); else VOICE.hush();
-  };
+  let lock = null;
   const buzz = p => { if (S.vibrate && navigator.vibrate) navigator.vibrate(p); };
-  const CUES = {
-    tick: () => { dip(0.12); beep(660, 0.09); buzz(40); }, go: () => { dip(0.4); beep(990, 0.35); buzz(250); }, rest: () => { dip(0.55); beep(520, 0.2); beep(390, 0.3, 0.2); buzz([120, 80, 120]); },
-    side: () => { dip(0.4); beep(780, 0.15); beep(780, 0.15, 0.22); buzz([100, 60, 100]); }, part: i => { dip(0.1); beep(i === 0 ? 330 : i === 1 ? 392 : 494, 0.08, 0, 0.18); },
-    end: () => { dip(0.8); [523, 659, 784].forEach((f, i) => beep(f, 0.3, i * 0.2)); buzz([200, 100, 200, 100, 400]); }
-  };
   async function keepAwake(on) {
     try { if (on && navigator.wakeLock && document.visibilityState === 'visible' && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); if (!play) keepAwake(false); } else if (!on && lock) { await lock.release(); lock = null; } } catch (e) { lock = null; }
   }
+  const voiceMode = () => S.voice !== 'off' && play && play.clips && COACH.ready(play.clips) ? S.voice : 'off'; // until the clips are ready: beeps only
 
   /* ---------- guided session ---------- */
-  // A session is a row of parts: rest, work, rest, work ... Time moves only while the timer runs.
+  // A session is a row of parts: rest, work, rest, work ... One clock (COACH.now) drives the timer, the figure, the words, the beeps and the music.
+  // play.anchor = clock time when the current part began; play.t = seconds into the part while the clock is held (pause, a sheet, waiting for sound).
   function startPlay(day, slot, from) {
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
-    const ses = P.buildSession(day, slot, S.swaps), step = from ? Math.min(from.step, ses.steps.length - 1) : 0;
-    play = { day, slot, ses, i: step, work: false, t: 0, paused: false, undo: null, did: new Set(from ? from.did : []), last: performance.now(), sec: null, part: null };
+    const ac = COACH.context(), ses = P.buildSession(day, slot, S.swaps), step = from ? Math.min(from.step, ses.steps.length - 1) : 0;
+    play = { day, slot, ses, i: step, work: false, t: 0, run: false, wait: true, paused: false, undo: null, did: new Set(from ? from.did : []), anchor: 0, events: [], buzzed: 0, clips: null, ticked: performance.now() };
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-    nav('#play'); remember(); keepAwake(true); tune(true); if (S.voice) VOICE.warm(); clearInterval(startPlay.id); startPlay.id = setInterval(tick, 100);
+    nav('#play'); remember(); keepAwake(true); clearInterval(startPlay.id); startPlay.id = setInterval(tick, 50);
+    const me = play, begin = () => { if (play === me && me.wait) { me.wait = false; if (!me.paused) carry(0); } }; // starts when the sound is ready, or after 1.5 s without it
+    setTimeout(begin, 1500);
+    if (ac && S.voice !== 'off') { me.clips = GUIDE.needs(ses); COACH.load(me.clips).then(() => { const ok = () => COACH.ready(me.clips); const wait = n => ok() || n > 60 ? (me.wait ? begin() : play === me && me.run && again()) : setTimeout(() => wait(n + 1), 25); wait(0); }); } else setTimeout(begin, ac ? 250 : 0);
   }
   function remember() { S.active = { day: play.day, slot: play.slot, step: play.i, did: [...play.did] }; save(); }
-  function stopPlay() { play = null; VOICE.hush(); MUSIC.stop(); clearInterval(startPlay.id); keepAwake(false); document.body.classList.remove('playing'); }
-  function pause(on) { if (!play) return; if (on && !play.paused) play.t = Math.min(play.work ? play.ses.steps[play.i].work : play.ses.steps[play.i].prep, play.t + Math.min(0.3, (performance.now() - play.last) / 1000)); // stop exactly where the figure is
-    play.paused = on; play.last = performance.now(); keepAwake(!on); if (on) VOICE.hush(); else if (ac) ac.resume(); tune(!on); const b = $('#pause'); if (b) b.textContent = on ? 'Resume' : 'Pause'; paint(); }
+  function stopPlay() { play = null; COACH.hush(); MUSIC.stop(); clearInterval(startPlay.id); keepAwake(false); document.body.classList.remove('playing'); }
+  const part = () => play.ses.steps[play.i], length = () => play.work ? part().work : part().prep;
+  const elapsed = () => play.run ? Math.max(0, COACH.now() - play.anchor) : play.t;
+  const firstTime = i => !play.ses.steps.slice(0, i).some(s => s.id === play.ses.steps[i].id);
+  function enough(i) { const d = new Set(play.did); d.add(i); return d.size >= play.ses.steps.length / 2; }
+  function plan(from, lead, led) {
+    const st = part(), i = play.i, steps = play.ses.steps, main = steps.slice(0, i).reverse().find(s => s.section === st.section);
+    return GUIDE.plan({ mode: voiceMode(), sound: S.sound, work: play.work, st, from, lead, led, prev: main, next: play.work ? steps[i + 1] : null, first: !play.work && firstTime(i), enough: enough(i) });
+  }
+  function accent(e, at) { // the music's own soft sounds instead of the beeps, on the beat
+    if (!S.music || !e.beep) return false; const cue = P.look(part().id).cue || [];
+    if (e.beep === 'go') return MUSIC.accent('go', at);
+    if (e.beep === 'part1') return !!MUSIC.state().playing; // the hold: the music carries it
+    if (e.beep !== 'part0' && e.beep !== 'part2') return false;
+    if (e.beep === 'part0' && play.events.some(x => (x.say === 'Go!' || x.beep === 'go') && Math.abs(x.at - e.at) < 0.01)) return !!MUSIC.state().playing; // the Go sound replaces the first Down
+    const word = cue[e.beep === 'part0' ? 0 : 2] || '', name = /up|lift|reach|tap|arms back/i.test(word) ? 'up' : /down|return|arms front/i.test(word) ? 'down' : e.beep === 'part0' ? 'down' : 'up';
+    return MUSIC.accent(name, at, play.events.some(x => x.say && Math.abs(x.at - e.at) < 0.3));
+  }
+  function sound(from, lead, led, quiet) { // plans this part from second "from" and hands it to the audio clock
+    if (!quiet) COACH.hush(); play.events = plan(from, lead, led); play.buzzed = 0;
+    COACH.run(play.events, play.anchor, { beeps: S.sound, accent }); tune(true);
+  }
+  function carry(t, lead, led, quiet) { play.anchor = COACH.now() - t + 0.04; /* a moment ahead, so the first word and the beat start exactly on it */ play.t = t; play.run = true; play.held = false; sound(t, lead, led, quiet); }
+  function hold() { if (!play || !play.run) return; play.t = elapsed(); play.run = false; COACH.hush(); MUSIC.pause(); }
+  const again = () => { if (play && play.run) { const t = elapsed(); play.anchor = COACH.now() - t; sound(t); } }; // after the sound came back: the right words from here on
+  COACH.onchange = s => { if (s === 'running') setTimeout(again, 0); };
+  function tune(on) {
+    if (on && S.music && play && play.run && !play.over && COACH.onAudio()) MUSIC.follow(COACH.ac, { track: S.track, vol: S.vol, work: play.work, beat: COACH.audio(play.anchor), end: COACH.audio(play.anchor + length()) });
+    else if (!on || !S.music) MUSIC.pause();
+  }
+  function pause(on) {
+    if (!play) return; if (on && !play.paused) { hold(); play.paused = true; } else if (!on && play.paused) { play.paused = false; if (!play.wait) carry(play.t); }
+    keepAwake(!on); const b = $('#pause'); if (b) b.textContent = on ? 'Resume' : 'Pause'; paint();
+  }
   function tick() {
-    if (!play || play.over || play.paused || sheet.open) { if (play) play.last = performance.now(); return; }
-    const now = performance.now(), dt = now - play.last; play.last = now;
-    if (dt > 2000) return pause(true); // the phone slept or the app was in the background
-    play.t += dt / 1000;
-    const st = play.ses.steps[play.i], dur = play.work ? st.work : st.prep;
-    if (play.t >= dur) { if (play.work) { play.did.add(play.i); go(play.i + 1, false); } else go(play.i, true); return; }
-    const left = Math.ceil(dur - play.t); if (left !== play.sec) { play.sec = left; if (left <= 3) CUES.tick(); }
+    if (!play || play.over) return; const p = performance.now(), gap = p - play.ticked; play.ticked = p;
+    if (sheet.open && play.run) { hold(); play.held = true; }
+    if (!play.run) return;
+    if (gap > 2000) return pause(true); // the phone slept or the app was in the background
+    const t = play.t = elapsed(), dur = length();
+    while (play.buzzed < play.events.length && play.events[play.buzzed].at <= t) { const e = play.events[play.buzzed++]; if (e.buzz) buzz(e.buzz); }
+    if (t >= dur) { const base = play.anchor + dur; if (play.work) { play.did.add(play.i); go(play.i + 1, false, null, base); } else go(play.i, true, null, base); return; }
     paint();
   }
-  function go(i, work, undo = null) { // undo = what the "Done" button just ended
-    const ended = play.work; play.undo = undo; if (i >= play.ses.steps.length) return finish(ended);
-    play.i = Math.max(0, i); play.work = work; play.t = 0; play.sec = null; play.part = null; play.last = performance.now();
-    remember(); if (work) { CUES.go(); tell('Go', 300); } else { CUES.rest(); tell(ended && 'Stop. Rest.', 450); } drawPlay();
+  // start a part. base = clock time it starts when the timer ended the last part (its first words were already planned); without base: a tap, now
+  function go(i, work, undo = null, base = null, at = 0) {
+    const ended = play.work && !play.over; play.undo = undo;
+    if (i >= play.ses.steps.length) return finish(ended, base);
+    play.i = Math.max(0, i); play.work = work; play.sec = null; play.wait = false; play.held = false; remember();
+    if (play.paused) { play.t = at; COACH.hush(); MUSIC.pause(); }
+    else if (base != null) { play.anchor = base; play.t = COACH.now() - base; play.run = true; sound(0, null, true, true); }
+    else carry(at, work ? 'go' : ended ? 'stop' : null);
+    drawPlay();
   }
   function undoDone() { // back into the exercise, at the repetition where "Done" was tapped
-    const u = play && play.undo; if (!u) return; const over = play.over;
-    if (over) { Object.assign(S, JSON.parse(u.before)); play.over = false; keepAwake(true); }
-    if (!u.had) play.did.delete(u.i); play.paused = false; go(u.i, true);
-    const st = play.ses.steps[u.i], q = MOTION.phase(st, Math.min(u.t, st.work - 1)); play.t = q.change ? q.one + P.SWITCH : st.reps ? (q.side ? q.one + P.SWITCH : 0) + q.rep * q.len : Math.min(u.t, st.work - 1);
-    paint(); tune(true);
+    const u = play && play.undo; if (!u) return;
+    if (play.over) { Object.assign(S, JSON.parse(u.before)); play.over = false; keepAwake(true); }
+    if (!u.had) play.did.delete(u.i); play.paused = false;
+    const st = play.ses.steps[u.i], q = MOTION.phase(st, Math.min(u.t, st.work - 1)), t = q.change ? q.one + P.SWITCH : st.reps ? (q.side ? q.one + P.SWITCH : 0) + q.rep * q.len : Math.min(u.t, st.work - 1);
+    play.work = false; go(u.i, true, null, null, t); paint();
   }
-  function clock() { // smooth time between two ticks of the timer; stands still on pause
-    if (!play) return { t: 0 }; const st = play.ses.steps[play.i], run = !play.paused && !play.over && !sheet.open, t = play.t + (run ? Math.min(0.3, (performance.now() - play.last) / 1000) : 0);
+  function clock() { // for the figure: smooth time within the part; stands still when the clock is held
+    if (!play) return { t: 0 }; const st = part(), t = Math.min(elapsed(), length());
     return play.work ? { t: Math.min(t, st.work - 0.001), st } : { t };
   }
   const musicLabel = b => { b.textContent = S.music ? '♪ On' : '♪ Off'; b.setAttribute('aria-pressed', S.music); b.setAttribute('aria-label', 'Music ' + (S.music ? 'on' : 'off')); };
@@ -274,32 +301,25 @@
   }
   function paint() {
     if (!play || play.over || !$('#count')) return;
-    const st = play.ses.steps[play.i], e = P.look(st.id), ses = play.ses; let big, cue, small = '';
-    if (!play.work) { big = Math.ceil(st.prep - play.t); cue = amount(st).replace(' in total, change side each time', ''); small = tempo(st); }
+    const st = part(), e = P.look(st.id), ses = play.ses, t = Math.min(elapsed(), length()); let big, cue, small = '';
+    if (!play.work) { big = Math.ceil(st.prep - t); cue = amount(st).replace(' in total, change side each time', ''); small = tempo(st); }
     else {
-      const ph = MOTION.phase(st, play.t), side = e.sides === 2 ? (ph.side ? 'Second side' : 'First side') : '';
-      if (ph.change) { big = Math.ceil(ph.left); cue = 'Change side'; if (play.part !== 'switch') { play.part = 'switch'; CUES.side(); } }
-      else {
-        if (st.reps) {
-          const { rep, k, x } = ph;
-          big = rep + 1; cue = play.paused ? 'Paused' : e.cue[k] + ' ' + Math.max(1, Math.ceil(st.tempo[k] - x)); small = `of ${st.reps} reps${side ? ', ' + side.toLowerCase() : ''}`;
-          if (play.part !== rep + '.' + k + side) { play.part = rep + '.' + k + side; CUES.part(k); }
-        } else {
-          big = Math.ceil(ph.one - ph.t); cue = side || (e.type === 'move' ? 'Keep moving' : 'Hold'); small = 'seconds left';
-          if (side && play.part !== side) { if (play.part) CUES.go(); play.part = side; }
-        }
-      }
+      const ph = MOTION.phase(st, Math.min(t, st.work - 0.001)), side = e.sides === 2 ? (ph.side ? 'Second side' : 'First side') : '';
+      if (ph.change) { big = Math.ceil(ph.left); cue = 'Change side'; }
+      else if (st.reps) { const { rep, k, x } = ph; big = rep + 1; cue = e.cue[k] + ' ' + Math.max(1, Math.ceil(st.tempo[k] - x)); small = `of ${st.reps} reps${side ? ', ' + side.toLowerCase() : ''}`; }
+      else { big = Math.ceil(ph.one - ph.t); cue = side || (e.type === 'move' ? 'Keep moving' : 'Hold'); small = 'seconds left'; }
     }
     if (play.paused) cue = 'Paused';
     $('#count').textContent = big; const c = $('#cue'); if (c.dataset.k !== cue + '|' + small) { c.dataset.k = cue + '|' + small; c.textContent = cue; if (small) { const s = document.createElement('small'); s.textContent = small; c.append(s); } }
-    const left = P.duration(ses.steps.slice(play.i)) - play.t - (play.work ? st.prep : 0);
+    const left = P.duration(ses.steps.slice(play.i)) - t - (play.work ? st.prep : 0);
     $('#left').textContent = mmss(left) + ' left'; $('.bar i').style.width = 100 * (1 - left / ses.total) + '%';
   }
-  function finish(ended) {
-    const n = play.ses.steps.length, got = play.did.size, { day, slot } = play, enough = got >= n / 2; play.over = true; keepAwake(false);
-    CUES.end(); tell(ended && (enough ? 'Stop. Well done.' : 'Stop.'), 650); MUSIC.stop(); if (enough) complete(day, slot); else { S.active = null; save(); }
+  function finish(ended, base) {
+    const n = play.ses.steps.length, got = play.did.size, { day, slot } = play, ok = got >= n / 2, i = play.i; play.over = true; play.run = false; keepAwake(false);
+    if (base == null) { COACH.hush(); if (ended) { const T = play.ses.steps[i].work, ev = GUIDE.plan({ mode: voiceMode(), sound: S.sound, work: true, st: play.ses.steps[i], from: T, next: null, enough: ok }); COACH.run(ev, COACH.now() - T, { beeps: S.sound }); ev.filter(e => e.buzz).forEach(e => buzz(e.buzz)); } }
+    MUSIC.stop(); if (ok) complete(day, slot); else { S.active = null; save(); }
     const next = slot === 'am' ? 'See you this evening.' : 'Sleep well. The next day is ready for you tomorrow.';
-    view.innerHTML = `<h1>${enough ? 'Well done' : 'Session ended'}</h1><p class="amount">${got} of ${n} parts done</p><p>${enough ? `Day ${day}, ${slotName(slot).toLowerCase()}, is saved. ${next}` : 'You skipped more than half, so it is not checked off yet.'}</p>${enough ? '' : '<button class="wide" data-x="anyway">Check it off anyway</button>'}<button class="main" data-x="home">Back to Today</button>${play.undo ? `<p class="soft gap">Tapped Done by accident?</p><button class="wide undo" data-x="undo">Undo</button>` : ''}`;
+    view.innerHTML = `<h1>${ok ? 'Well done' : 'Session ended'}</h1><p class="amount">${got} of ${n} parts done</p><p>${ok ? `Day ${day}, ${slotName(slot).toLowerCase()}, is saved. ${next}` : 'You skipped more than half, so it is not checked off yet.'}</p>${ok ? '' : '<button class="wide" data-x="anyway">Check it off anyway</button>'}<button class="main" data-x="home">Back to Today</button>${play.undo ? `<p class="soft gap">Tapped Done by accident?</p><button class="wide undo" data-x="undo">Undo</button>` : ''}`;
     document.body.classList.remove('playing'); view.onanyway = () => { complete(day, slot); ACT.home(); };
   }
 
@@ -310,14 +330,14 @@
     next: () => { S.current++; while (bothDone(S.current) && S.current < P.DAYS) S.current++; save(); draw(); },
     back7: () => setDay(S.current - 7), repeat: () => setDay(64), setday: v => setDay(+v), gapok: () => { S.gapOk = S.log[S.log.length - 1].date; save(); draw(); },
     sound: () => { S.sound = !S.sound; save(); drawMore(); }, music: () => { S.music = !S.music; save(); drawMore(); }, vol: v => { S.vol = +v; save(); drawMore(); }, track: v => { S.track = +v; save(); drawMore(); }, vibrate: () => { S.vibrate = !S.vibrate; save(); drawMore(); if (S.vibrate) buzz(80); },
-    voice: () => { S.voice = !S.voice; if (!S.voice) VOICE.hush(); save(); drawMore(); },
-    testvoice: () => VOICE.test(ok => { if (!ok && location.hash === '#more' && !sheet.open) alertSheet('No voice on this phone', 'The app could not speak. In your phone settings, search for "text-to-speech" and install an English voice. The beeps work without it.'); }),
+    voice: v => { S.voice = v; save(); drawMore(); },
+    testvoice: () => COACH.test(ok => { if (!ok && location.hash === '#more' && !sheet.open) alertSheet('No sound', 'The app could not play its voice. Check that the phone is not on silent and that the media volume is up. The workout still works with vibration.'); }),
     off: () => { if (!S.off.includes(today())) S.off.push(today()); save(); draw(); }, offundo: () => { S.off = S.off.filter(x => x !== today()); save(); draw(); },
     month: v => { const [y, m] = month.split('-').map(Number), d = new Date(y, m - 1 + +v, 1); month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; drawCalendar(); },
     export: exportFile, noswap: () => { S.swaps = {}; save(); drawMore(); },
     reset: () => ask('Delete all progress?', 'All check marks and choices on this phone will be deleted. This cannot be undone. Save a copy first if you are not sure.', 'Yes, delete everything', () => { const ok = S.safetyOk; S = fresh(); S.safetyOk = ok; save(); nav('#today'); }, 'Keep my progress'),
-    tune: () => { S.music = !S.music; save(); musicLabel($('#tune')); tune(S.music); }, undo: undoDone, undone: v => { const [d, s] = v.split('-'); askUndo(+d, s); },
-    main: () => { if (play.work) { const u = { i: play.i, t: play.t, had: play.did.has(play.i), before: JSON.stringify({ done: S.done, log: S.log, current: S.current, off: S.off }) }; play.did.add(play.i); go(play.i + 1, false, u); } else go(play.i, true); if (play && !play.over && play.paused) pause(false); },
+    tune: () => { S.music = !S.music; save(); musicLabel($('#tune')); tune(S.music); if (play && play.run) again(); }, undo: undoDone, undone: v => { const [d, s] = v.split('-'); askUndo(+d, s); },
+    main: () => { if (play.paused) { play.paused = false; keepAwake(true); } if (play.work) { const u = { i: play.i, t: elapsed(), had: play.did.has(play.i), before: JSON.stringify({ done: S.done, log: S.log, current: S.current, off: S.off }) }; play.did.add(play.i); go(play.i + 1, false, u); } else go(play.i, true); },
     prev: () => { if (play.work) go(play.i, false); else go(play.i - 1, false); }, skip: () => go(play.i + 1, false), pause: () => pause(!play.paused),
     quit: () => ask('Stop this session?', 'You can continue from the same place later, from the Today page.', 'Stop for now', () => { stopPlay(); nav('#today'); }, 'Keep going'),
     easier: () => exSheet(play.ses.steps[play.i], changed => { if (!changed) return; play.ses = P.buildSession(play.day, play.slot, S.swaps); if (play.work) go(play.i, false); else drawPlay(); })
@@ -337,10 +357,11 @@
     document.querySelectorAll('#nav a').forEach(a => { const on = a.hash === h || (!!m && a.hash === (m[2] && +m[1] === S.current ? '#today' : '#plan')); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   }
   window.addEventListener('hashchange', draw);
+  sheet.addEventListener('close', () => { if (play && play.held && !play.run && !play.paused && !play.over && !play.wait) carry(play.t); });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { VOICE.hush(); if (play && !play.over) pause(true); } else if (play && !play.over && !play.paused) keepAwake(true); else if (!play && ['#today', '#calendar'].includes(location.hash || '#today')) draw();
+    if (document.visibilityState === 'hidden') { COACH.hush(); if (play && !play.over) pause(true); } else if (play && !play.over && !play.paused) keepAwake(true); else if (!play && ['#today', '#calendar'].includes(location.hash || '#today')) draw();
   });
-  window.addEventListener('pagehide', () => { VOICE.hush(); MUSIC.pause(); });
+  window.addEventListener('pagehide', () => { COACH.hush(); MUSIC.pause(); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   draw();
 })();

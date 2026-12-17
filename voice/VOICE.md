@@ -1,0 +1,24 @@
+﻿# The voice
+
+Every sentence the coach can say (219 of them) is a short recorded clip in `clips.bin` (about 1.6 MB, Opus, 48 kHz mono, 40 kbit/s). `clips.js` lists where each one is in the file and how long it is. The app downloads the file once, keeps it for offline use, and decodes only the clips of the session that is starting.
+
+## Why clips and not the phone's own speech
+
+Version 4 used the phone's speech (Web Speech API). For a countdown that is not good enough:
+
+- The phone decides when a sentence starts. On Android it often begins 0.1 to 1 s late, and the first one after a pause can be later still.
+- It can stop when the screen goes off or another app takes the sound.
+- Each phone has a different voice, and some have no English voice installed.
+
+The clips are played by Web Audio on the same audio clock as the beeps and the music, so "Three, two, one, Go" falls on the second to the sample. They sound the same on every phone and need no network.
+
+## Source and licence
+
+- **Model:** Kokoro-82M v1.0 by hexgrad, run on this computer with `kokoro-onnx` (model files `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the kokoro-onnx GitHub release `model-files-v1.0`).
+- **Voice:** `af_heart` (American English).
+- **Licence:** the model weights and voices are released under the Apache License 2.0 (https://huggingface.co/hexgrad/Kokoro-82M). The clips are generated output. No account, payment or online service was used.
+- **Made:** 2026-12-18 with `tools/make-voice.py`. A speech recogniser (faster-whisper `small.en`, MIT licence) listened to every clip. A clip it did not understand was made again at a slower speed. Two words needed a different spelling to be understood, and these are listed in the script.
+
+## Changing a sentence
+
+Change the text in `guide.js`, then run `tools/make-voice.py` again as described at the top of the script. Every sentence that `GUIDE.phrases()` can produce must have a clip, and `tests/guide-test.js` checks this.

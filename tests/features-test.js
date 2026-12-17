@@ -1,4 +1,4 @@
-// Run: node tests/features-test.js   Undo, the animated figure and the music, in real Chrome.
+// Run: node tests/features-test.js   Undo and the animated figure, in real Chrome. The voice and the music: tests/coach-test.js
 const path = require('path'), assert = require('assert');
 const { chromium } = require(process.env.PLAYWRIGHT || path.join(process.env.APPDATA, 'npm/node_modules/openclaw/node_modules/playwright-core'));
 const serve = require('./serve.js'), KEY = 'floor90-v1', problems = [], foreign = [];
@@ -9,7 +9,7 @@ for (let d = 1; d <= 5; d++) for (const t of ['am', 'pm']) { const date = `2026-
   const server = await serve(0), url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', args: ['--disable-gpu', '--mute-audio'] });
   const open = async (o = {}) => {
-    const c = await browser.newContext({ viewport: { width: o.w || 360, height: o.h || 740 }, isMobile: true, hasTouch: true, reducedMotion: o.calm ? 'reduce' : 'no-preference' }); await c.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true })); // no real voice from this computer; see voice-test.js
+    const c = await browser.newContext({ viewport: { width: o.w || 360, height: o.h || 740 }, isMobile: true, hasTouch: true, reducedMotion: o.calm ? 'reduce' : 'no-preference' }); if (o.time) await c.addInitScript({ path: path.join(__dirname, 'fake-audio.js') }); // the audio clock follows the test's clock
     const p = await c.newPage();
     p.on('console', m => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); }); p.on('pageerror', e => problems.push(e.message)); p.on('request', q => { if (!q.url().startsWith(url) && !/^(blob|data):/.test(q.url())) foreign.push(q.url()); });
     if (o.time) await p.clock.install({ time: new Date(o.time) }); await p.goto(url);
@@ -21,7 +21,7 @@ for (let d = 1; d <= 5; d++) for (const t of ['am', 'pm']) { const date = `2026-
 
   { // saved progress of the previous version
     const p = await open({ time: '2026-12-16T07:00:00', saved: OLD }); await p.waitForSelector('text=Day 6 of 90'); await p.click('text=More'); await p.waitForSelector('text=Music: on');
-    await tap(p, 'Vibration: on'); assert.deepEqual(await state(p), { ...OLD, vibrate: false, music: true, vol: 2, track: 1, voice: true }); await tap(p, 'Vibration: off');
+    await tap(p, 'Vibration: on'); assert.deepEqual(await state(p), { ...OLD, vibrate: false, music: true, vol: 2, track: 1, voice: 'full' }); await tap(p, 'Vibration: off');
     await p.reload(); assert.deepEqual(progress(await state(p)), progress(OLD)); ok('progress saved by the previous version is kept, music settings get their defaults');
 
     // undo inside a workout
@@ -74,20 +74,6 @@ for (let d = 1; d <= 5; d++) for (const t of ['am', 'pm']) { const date = `2026-
   { // two sides, and "reduce motion"
     const p = await open({ time: '2026-12-16T07:00:00', saved: { ...OLD, current: 29, done: {}, log: [], gapOk: '' }, calm: true }); await tap(p, 'Open morning'); await tap(p, 'Start'); await p.waitForSelector('.play'); await skipTo(p, 4); await tap(p, 'Start now'); const seen = new Set(); for (let i = 0; i < 60; i++) { await p.clock.runFor(100); seen.add(await p.locator('.stage').innerHTML()); } assert.equal(seen.size, 2); ok('reduced motion: only two still pictures, changed with the step'); await p.context().close();
     const sides = await (async () => { const q = await open(); const r = await q.evaluate(() => { const st = PROGRAM.buildSession(37, 'am').steps.find(s => PROGRAM.look(s.id).sides === 2), one = (st.work - 5) / 2; return [0.5, one + 0.2, one + 3, one + 5.5].map(t => { const s = MOTION.work(st, t); return [s.side, s.label]; }); }); await q.context().close(); return r; })(); assert.deepEqual(sides.map(x => x[0]), [0, 0, 1, 1]); assert.equal(sides[1][1], 'Change side'); ok('exercises with two sides change the side during the 5-second switch');
-  }
-  { // music, on the real clock
-    const p = await open({ w: 390, h: 844, saved: { ...OLD, gapOk: '2026-12-15' } }), m = () => p.evaluate(() => MUSIC.state()), wait = ms => p.waitForTimeout(ms); assert.equal((await m()).playing, false);
-    await tap(p, 'Open morning'); await tap(p, 'Start'); await p.waitForSelector('.play'); await p.waitForFunction(() => MUSIC.state().playing); await wait(900); let s = await m(); assert(s.loop && s.track === 1 && s.level > 0.2 && s.context === 'running', JSON.stringify(s)); ok('music starts with the workout', JSON.stringify(s.ends));
-    const d0 = s.dips; await tap(p, 'Start now'); await wait(150); s = await m(); assert(s.dips > d0 && s.duck < 0.55, 'duck ' + s.duck); const dipped = s.duck; await wait(1400); assert((await m()).duck > 0.8); ok('music gets quieter under a beep and comes back', `to ${Math.round(dipped * 100)}%`);
-    await tap(p, 'Pause'); await wait(400); const at = (await m()).at; assert.equal((await m()).playing, false); assert((await m()).level < 0.02); await wait(600); assert.equal((await m()).at, at); await tap(p, 'Resume'); await wait(300); s = await m(); assert(s.playing && s.at >= at && s.at < at + 1); ok('Pause stops the music, Resume goes on at the same place');
-    await p.getByRole('button', { name: 'Music on' }).click(); await wait(200); assert.equal((await m()).playing, false); assert.equal((await state(p)).music, false); await tap(p, 'Pause'); await p.getByRole('button', { name: 'Music off' }).click(); await wait(200); assert.equal((await m()).playing, false, 'stays silent while paused'); await tap(p, 'Resume'); await wait(200); assert((await m()).playing); ok('the music button works, also while paused');
-    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await wait(300); assert.equal((await m()).playing, false); assert.equal(await count(p, 'Resume'), 1); await p.evaluate(() => { delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); }); await wait(200); assert.equal((await m()).playing, false); ok('the app in the background is silent and stays paused');
-    await tap(p, 'Stop'); await tap(p, 'Stop for now'); await p.click('text=More'); await tap(p, 'Loud'); await tap(p, 'Track 2'); await tap(p, 'Music: on'); s = await state(p); assert(s.music === false && s.vol === 3 && s.track === 2); await p.reload(); await p.waitForSelector('text=Music: off'); assert.equal(await p.getByRole('button', { name: 'Track 2' }).getAttribute('aria-pressed'), 'true');
-    await p.click('text=Today'); await tap(p, 'Continue where I stopped'); await wait(500); assert.equal((await m()).playing, false, 'off stays off'); await p.getByRole('button', { name: 'Music off' }).click(); await p.waitForFunction(() => MUSIC.state().playing); await wait(900); s = await m(); assert(s.track === 2 && s.level > 0.4); ok('music off, volume and track are remembered after a restart');
-    while (await p.locator('.play').count()) { if (await count(p, 'Start now')) await tap(p, 'Start now'); await tap(p, 'Done'); } await wait(1000); assert.equal((await m()).playing, false); ok('music stops at the end of the workout');
-    await p.evaluate(() => document.querySelector('[data-x=undo]').click()); await wait(700); assert((await m()).playing); await tap(p, 'Stop'); await tap(p, 'Stop for now'); await wait(1000); assert.equal((await m()).playing, false);
-    const join = await p.evaluate(async () => { const out = []; for (const [n, end] of [[1, 96.5], [2, 100.5]]) { const ac = new OfflineAudioContext(2, 48000, 48000), b = await ac.decodeAudioData(await (await fetch(`music/track-${n}.m4a`)).arrayBuffer()), c = b.getChannelData(0), r = b.sampleRate; let diff = 0, all = 0; for (let i = -2000; i < 2000; i++) { const x = c[Math.round(0.5 * r) + i], y = c[Math.round(end * r) + i]; diff += (x - y) ** 2; all += x * x; } out.push(Math.sqrt(diff / all)); } return out; });
-    assert(join.every(x => x < 0.25), 'loop join ' + join); ok('the end of each track runs on into its start', 'difference ' + join.map(x => (100 * x).toFixed(1) + '%').join(', ')); await p.context().close();
   }
   await browser.close(); server.close(); assert.deepEqual(problems, []); assert.deepEqual(foreign, []); ok('no console errors, no requests to any other address');
 })().catch(e => { console.error('FAIL ', e.message, e.stack.split('\n').filter(l => l.includes('features-test')).slice(0, 2).join('\n'), '\nconsole:', problems, foreign); process.exit(1); });
