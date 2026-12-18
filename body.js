@@ -113,24 +113,27 @@
        lift_l / lift_r: a free leg by angles. balance: the hips move forward or back until the weight is over the feet */
     stand(o) {
       const feet = {}, sides = 'lr';
-      for (const s of sides) { const f = o['foot_' + s] || [s === 'l' ? 0.1 : -0.1, 0, 8, 0]; feet[s] = o['lift_' + s] ? null : footAt(s, [f[0], 0, f[1]], f[2], f[3]); }
-      const planted = sides.split('').filter(s => feet[s]), lean = (o.lean || 0) * D, lowest = Math.min(...planted.map(s => feet[s].ankle[1]));
+      for (const s of sides) { const f = o['foot_' + s] || [s === 'l' ? 0.1 : -0.1, 0, 8, 0]; feet[s] = o['lift_' + s] ? null : footAt(s, [f[0], f[4] || 0, f[1]], f[2], f[3]); if (feet[s]) feet[s].air = (f[4] || 0) > 0.003; }
+      const planted = sides.split('').filter(s => feet[s] && !feet[s].air), lean = (o.lean || 0) * D, lowest = Math.min(...planted.map(s => feet[s].ankle[1]));
       const make = (y, z, x) => {
         const q = { pelvis: [x, y, z], pitch: lean * 0.62 + (o.tuck || 0) * D, yaw: (o.turn || 0) * D, roll: (o.hipRoll || 0) * D, spine: lean * 0.25 + (o.round || 0) * D, chest: lean * 0.13 + (o.chest || 0) * D, neck: -lean * 0.45 + (o.neck || 0) * D, head: -lean * 0.12 + (o.nod || 0) * D, protract: (o.protract || 0) * D, side: (o.bendSide || 0) * D, look: (o.look || 0) * D };
         const T = trunk(q);
         for (const s of sides) {
           q['leg_' + s] = feet[s] ? { foot: feet[s], pole: v.norm(v.add(v.rot([0, 0, 1], [0, 1, 0], (s === 'l' ? 1 : -1) * ((o['foot_' + s] || [0, 0, 8])[2] + 4) * D), [0, 0.02, 0])) } : legFK(T, s, o['lift_' + s]);
-          const a = o['arm_' + s]; q['arm_' + s] = typeof a === 'function' ? a(T, s, q) : a && a.hand ? { hand: a.hand, pole: a.pole || [s === 'l' ? 0.3 : -0.3, -0.3, -1], palm: a.palm, dir: a.dir, planted: true } : hang(T, s, a || {});
+          const a = o['arm_' + s]; q['arm_' + s] = typeof a === 'function' ? a(T, s, q) : a && a.hand ? { hand: a.hand, pole: a.pole || [s === 'l' ? 0.3 : -0.3, -0.3, -1], palm: a.palm, dir: a.dir, planted: true } : o.arms ? ARMS[o.arms](T, s, o, q) : hang(T, s, a || {});
         }
         return q;
       };
       // hip height from how far they drop: legs reach the planted feet; the hips go forward/back for balance
       const top = Math.min(...planted.map(s => feet[s].ankle[1])) + (R.thigh + R.shin) * 0.985 + R.hipDrop + 0.005;
-      const y = top - (o.drop || 0), x = o.shift || 0, base = planted.map(s => v.add(feet[s].ankle, M.apply(feet[s].F, [0, 0, 0.055])));
-      const target = v.mul(base.reduce((a, b) => v.add(a, b), [0, 0, 0]), 1 / base.length);
-      let z = o.z != null ? o.z : 0;
-      if (o.balance !== false) z = solve(zz => com(full(make(y, zz, x)))[2] - target[2] - (o.weight || 0), -0.6, 0.6, 26);
-      const q = make(y, z, x); q.base = 'stand'; q.support = planted.map(s => 'foot_' + s); q.wall = o.wall; return q;
+      const x = o.shift || 0, mid = s => v.add(feet[s].ankle, M.apply(feet[s].F, [0, 0, 0.055])), base = planted.map(mid);
+      const reachable2 = (yy, zz, x1) => sides.split('').filter(s => feet[s]).every(s => { const T = trunk(make(yy, zz, x1)); return v.len(v.sub(T['hipjoint_' + s], feet[s].ankle)) <= (R.thigh + R.shin) * 0.99; });
+      let y = top - (o.drop || 0);
+      const target = v.mix(v.mul(base.reduce((a, b) => v.add(a, b), [0, 0, 0]), 1 / base.length), o.on ? mid(o.on) : [0, 0, 0], o.on ? (o.onW != null ? o.onW : 1) : 0); // weight between the feet, or onto one
+      let z = o.z != null ? o.z : 0; const one = planted.length === 1;
+      const sideways = () => { if (one && o.shift == null) { const f = feet[o.on || planted[0]]; xx = solve(x1 => com(full(make(y, z, x1)))[0] - f.ankle[0] - (o.weightX || 0), -0.3, 0.3, 24); } }; let xx = x;
+      for (let i = 0; i < 2; i++) { if (o.balance !== false) { z = solve(zz => com(full(make(y, zz, xx)))[2] - target[2] - (o.weight || 0), -0.6, 0.6, 26); sideways(); } if (!reachable2(y, z, xx)) y = solve(yy => reachable2(yy, z, xx) ? 1 : -1, y - 0.5, y, 30); } // weight over the feet; the hips go only as low and as far as the legs reach
+      const q = make(y, z, xx); q.base = 'stand'; q.balance = o.balance; q.support = planted.map(s => 'toes_' + s); q.on = o.on; q.wall = o.wall; return q;
     },
     /* plank family: on toes or knees, palms or forearms. down 0..1 from arms straight to chest near the floor */
     board(o) {
@@ -305,6 +308,21 @@
       }
       q.base = 'fold'; return q;
     }
+  };
+  // arms while standing, by mode
+  const reachW = (T, s, dir, bend = 0.03, more = {}) => { const S = T['shoulder_' + s], sg = s === 'l' ? 1 : -1, d = v.norm(dir); return Object.assign({ hand: v.add(S, v.mul(d, (R.arm + R.fore) * (1 - bend))), pole: v.norm(v.add(v.perp([0, 0, -1], d), [sg * 0.3, 0, 0])), palm: [-sg, 0, 0], dir: d }, more); };
+  const ARMS = {
+    fwd: (T, s, o) => { const sg = s === 'l' ? 1 : -1; return reachW(T, s, v.mix([sg * 0.12, -1, 0.12], [sg * 0.04, -0.06, 1], o.armF || 0), 0.03 + 0.04 * (o.armF || 0), { palm: v.norm(v.mix([-sg, 0, 0], [0, -1, 0], o.armF || 0)) }); },
+    down: (T, s) => reachW(T, s, [(s === 'l' ? 1 : -1) * 0.05, -1, 0.05], 0.06),
+    hips: (T, s) => { const sg = s === 'l' ? 1 : -1, H = T['hipjoint_' + s], F = T.frames.hips; return { hand: v.add(v.add(H, v.mul(F[1], 0.13)), v.add(v.mul(F[0], sg * 0.08), v.mul(F[2], -0.02))), pole: v.norm(v.add(v.mul(F[0], sg), v.mul(F[2], -0.6))), palm: v.mul(F[0], -sg), dir: v.norm(v.add(v.mul(F[2], 1), v.mul(F[1], -0.5))), planted: true }; },
+    wall: (T, s, o) => { const sg = s === 'l' ? 1 : -1, S = T['shoulder_' + s]; return { hand: [S[0] + sg * 0.02, o.wallY || S[1] - 0.02, o.wall - 0.03], pole: [sg * 0.8, -0.6, -0.2], palm: [0, 0, 1], dir: [0, 1, 0.2], planted: true }; },
+    swing: (T, s, o) => armFK(T, s, { flex: (s === 'l' ? -1 : 1) * (o.sw || 0) * 28 + 4, abd: 5, elbow: 25 + 15 * Math.abs(o.sw || 0) }),
+    circle: (T, s, o) => { const g = (o.circ || 0) * 360 - (s === 'l' ? 0 : 6); return armFK(T, s, { flex: g, abd: 14 + 10 * Math.max(0, -Math.sin(g * D)), elbow: 4 }); },
+    side: (T, s, o) => { const g = (o.circ || 0) * 2 * Math.PI; return armFK(T, s, { flex: 12 * Math.sin(g), abd: 88 + 12 * Math.cos(g), elbow: 4, palm: [0, -1, 0] }); },
+    clasp: (T, s, o) => { const H = v.mix(T.hipjoint_l, T.hipjoint_r, 0.5), F = T.frames.hips, b = o.armB || 0, sg = s === 'l' ? 1 : -1; return { hand: v.add(v.add(H, v.mul(F[2], -0.13 - 0.08 * b)), v.add(v.mul(F[1], 0.02 + 0.06 * b), v.mul(F[0], sg * 0.025))), pole: v.norm(v.add(v.mul(F[0], sg), v.mul(F[2], 0.2))), palm: v.mul(F[0], -sg), dir: v.mul(F[1], -1), planted: true }; },
+    back: (T, s) => { const H = v.mix(T.hipjoint_l, T.hipjoint_r, 0.5), F = T.frames.hips, sg = s === 'l' ? 1 : -1; return { hand: v.add(v.add(H, v.mul(F[2], -0.13)), v.add(v.mul(F[1], 0.14), v.mul(F[0], sg * 0.09))), pole: v.norm(v.add(v.mul(F[0], sg), v.mul(F[2], -1))), palm: v.mul(F[2], 1), dir: v.mul(F[0], -sg), planted: true }; },
+    pray: (T, s) => { const C = v.mix(T.chest.head, T.chest.tail, 0.25), F = T.frames.chest, sg = s === 'l' ? 1 : -1; return { hand: v.add(C, v.add(v.mul(F[2], 0.3), v.mul(F[0], sg * 0.015))), pole: v.norm(v.add(v.mul(F[0], sg), v.mul(F[1], -0.5))), palm: v.mul(F[0], -sg), dir: v.norm(v.add(F[1], v.mul(F[2], 0.3))), planted: true }; },
+    thighs: (T, s, o, q) => { const H = T['hipjoint_' + s], L = q['leg_' + s], k = ik(H, L.foot.ankle, R.thigh, R.shin, L.pole).mid, sg = s === 'l' ? 1 : -1, at = v.add(v.mix(H, k, 0.72), [sg * 0.01, 0.06, 0]); return { hand: at, pole: [sg, 0.2, -0.6], palm: [0, -1, 0], dir: v.norm(v.sub(k, H)), planted: true }; }
   };
   const FACE_DOWN_FOOT = M.from([0, 0, 1], [0, -1, 0]);
   BASES.board.fold = knees => { const k = knees ? 'k' : 't', c = BASES.board.folds || (BASES.board.folds = {}); if (c[k] != null) return c[k]; c[k] = 0; for (let i = 0; i < 5; i++) { const q = BASES.board({ on: knees ? 'knees' : 'toes', down: 0 }), T = trunk(q), a = knees ? [0, KNEE, 0] : v.mix(q.leg_l.foot.ankle, q.leg_r.foot.ankle, 0.5), s = v.mix(T.shoulder_l, T.shoulder_r, 0.5), h = v.mix(T.hipjoint_l, T.hipjoint_r, 0.5), d = v.norm(v.sub(s, a)), x = v.sub(h, a), off = v.sub(x, v.mul(d, v.dot(x, d))); c[k] -= off[1] / v.len(v.sub(s, h)) / D; BASES.board.cache = {}; } BASES.board.cache = {}; return c[k]; }; // degrees that put ankle, hip and shoulder on one line

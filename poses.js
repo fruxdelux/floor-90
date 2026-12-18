@@ -21,7 +21,35 @@
     'tap-knee': { base: 'board', a: { on: 'knees', lift: 'r', liftBy: 0, x: 0 }, b: { liftBy: 1, x: 0.025 }, lag: ['liftBy'], cam: FRONT34 },
     'plank': { base: 'board', a: { on: 'toes', hands: 'forearms', neck: 10 }, cam: FLOOR },
     'knee-plank': { base: 'board', a: { on: 'knees', hands: 'forearms', neck: 10 }, cam: FLOOR },
-    'plank-long': { base: 'board', a: { on: 'toes', hands: 'forearms', handZ: [0.13, 0.13], neck: 6 }, cam: FLOOR }
+    'plank-long': { base: 'board', a: { on: 'toes', hands: 'forearms', handZ: [0.13, 0.13], neck: 6 }, cam: FLOOR },
+
+    /* ---------- standing ---------- */
+    'squat': { base: 'stand', a: { foot_l: [0.13, 0.05, 15, 0], foot_r: [-0.13, 0.05, 15, 0], drop: 0, lean: 0, arms: 'fwd', armF: 0 }, b: { drop: 0.4, lean: 42, armF: 1 }, lead: ['lean'], lag: ['armF'], cam: { yaw: 72, up: 6 } },
+    'squat-half': { base: 'stand', a: { foot_l: [0.13, 0.05, 15, 0], foot_r: [-0.13, 0.05, 15, 0], drop: 0, lean: 0, arms: 'fwd', armF: 0 }, b: { drop: 0.2, lean: 26, armF: 0.75 }, lead: ['lean'], lag: ['armF'], cam: { yaw: 72, up: 6 } },
+    'side-squat': { base: 'stand', a: { foot_l: [0.38, 0.05, 22, 0], foot_r: [-0.38, 0.05, 22, 0], drop: 0, shift: 0, lean: 6, arms: 'fwd', armF: 0.2 }, b: { drop: 0.3, shift: 0.22, lean: 26, armF: 0.85 }, lead: ['shift'], cam: FRONT },
+    'side-small': { base: 'stand', a: { foot_l: [0.32, 0.05, 18, 0], foot_r: [-0.32, 0.05, 18, 0], drop: 0, shift: 0, lean: 4, arms: 'hips' }, b: { drop: 0.12, shift: 0.12, lean: 12 }, lead: ['shift'], cam: FRONT },
+    'split-squat': { base: 'stand', a: { foot_l: [0.11, 0.36, 6, 0], foot_r: [-0.11, -0.4, 0, 55], drop: 0.04, lean: 4, arms: 'hips' }, b: { drop: 0.38 }, cam: SIDE },
+    'split-small': { base: 'stand', a: { foot_l: [0.11, 0.36, 6, 0], foot_r: [-0.11, -0.4, 0, 55], drop: 0.04, lean: 4, arms: 'hips' }, b: { drop: 0.2 }, cam: SIDE },
+    'rev-lunge': { base: 'stand', keep: ['toes_l'], a: { foot_l: [0.1, 0.12, 6, 0], foot_r: [-0.1, 0.12, 6, 0, 0], on: 'l', shift: 0, drop: 0, lean: 2, arms: 'hips' }, b: { foot_r: [-0.11, -0.62, 0, 55, 0], drop: 0.38, lean: 6 }, lag: ['drop'], fn: p => { const w = p < 0.06 ? p / 0.06 : p > 0.9 ? 1 - 0.35 * (p - 0.9) / 0.1 : 1; return { step: p, onW: w, shift: 0.1 * BODY_CORE.smooth(w) }; }, cam: SIDE },
+    'kick-squat': { base: 'stand', a: { foot_l: [0.12, 0.1, 10, 0], foot_r: [-0.12, -0.3, 0, 62], on: 'l', drop: 0, lean: 0, arms: 'fwd', armF: 0 }, b: { drop: 0.34, lean: 38, armF: 1 }, lead: ['lean'], lag: ['armF'], cam: { yaw: 72, up: 6 } },
+    'calf': { base: 'stand', a: { foot_l: [0.1, 0.05, 6, 0], foot_r: [-0.1, 0.05, 6, 0], lean: 0 }, b: { foot_l: [0.1, 0.05, 6, 38], foot_r: [-0.1, 0.05, 6, 38] }, cam: SIDE },
+    'calf-wall': { base: 'stand', wall: 0.5, a: { foot_l: [0.1, 0.05, 6, 0], foot_r: [-0.1, 0.05, 6, 0], arms: 'wall', wall: 0.5 }, b: { foot_l: [0.1, 0.05, 6, 38], foot_r: [-0.1, 0.05, 6, 38] }, cam: SIDE },
+    'calf-one': { base: 'stand', wall: 0.5, a: { foot_l: [0.08, 0.05, 4, 0], lift_r: { flex: -12, knee: 75, ankle: 25 }, on: 'l', arms: 'wall', wall: 0.5 }, b: { foot_l: [0.08, 0.05, 4, 38] }, cam: SIDE },
+    'hinge': { base: 'stand', a: { foot_l: [0.11, 0.05, 6, 0], foot_r: [-0.11, 0.05, 6, 0], drop: 0.02, lean: 0, arms: 'hips' }, b: { drop: 0.06, lean: 68 }, lag: ['drop'], cam: SIDE },
+    'hinge#easy': { base: 'stand', a: { foot_l: [0.11, 0.05, 6, 0], foot_r: [-0.11, 0.05, 6, 0], drop: 0.01, lean: 0, arms: 'hips' }, b: { drop: 0.03, lean: 30 }, cam: SIDE },
+    'hinge-one': { base: 'stand', a: { foot_l: [0.06, 0.05, 4, 0], lift_r: { flex: -10, knee: 35, ankle: 25 }, on: 'l', drop: 0.03, lean: 0, arms: 'down' }, b: { lift_r: { flex: -62, knee: 3, ankle: -15 }, drop: 0.06, lean: 68 }, cam: SIDE },
+    'march': { base: 'stand', keep: ['toes_r'], a: { foot_l: [0.1, 0.05, 6, 0], foot_r: [-0.1, 0.05, 6, 0], arms: 'swing', sw: 0 }, b: { sw: 1 }, fn: p => ({ lift_l: { flex: 72 * p, knee: 90 * p, ankle: 10 * p }, foot_l: p > 0.02 ? undefined : [0.1, 0.05, 6, 0] }), liftTo: 'l', cam: SIDE },
+    'march#easy': { base: 'stand', keep: ['toes_r'], a: { foot_l: [0.1, 0.05, 6, 0], foot_r: [-0.1, 0.05, 6, 0], arms: 'swing', sw: 0 }, b: { sw: 0.5 }, fn: p => ({ lift_l: { flex: 35 * p, knee: 45 * p, ankle: 5 * p }, foot_l: p > 0.02 ? undefined : [0.1, 0.05, 6, 0] }), cam: SIDE },
+    'arm-circles': { base: 'stand', circle: 1, a: { foot_l: [0.12, 0.05, 6, 0], foot_r: [-0.12, 0.05, 6, 0], arms: 'circle', circ: 0 }, cam: { yaw: 70, up: 6 } },
+    'arm-circles#easy': { base: 'stand', circle: 2, a: { foot_l: [0.13, 0.05, 6, 0], foot_r: [-0.13, 0.05, 6, 0], arms: 'side', circ: 0 }, cam: FRONT },
+    'chest-open': { base: 'stand', a: { foot_l: [0.1, 0.05, 6, 0], foot_r: [-0.1, 0.05, 6, 0], arms: 'clasp', armB: 0.6, chest: -8, protract: -16, neck: 4 }, cam: { yaw: 120, up: 6 } },
+    'chest-open#easy': { base: 'stand', a: { foot_l: [0.1, 0.05, 6, 0], foot_r: [-0.1, 0.05, 6, 0], arms: 'back', chest: -4, protract: -12 }, cam: { yaw: 120, up: 6 } },
+    'calf-stretch': { base: 'stand', wall: 0.82, a: { foot_l: [0.1, 0.38, 6, 0], foot_r: [-0.1, -0.32, 4, 0], arms: 'wall', wall: 0.82, wallY: 1.32, balance: false, z: 0.27, drop: 0.07, lean: 6 }, cam: SIDE },
+    'calf-stretch#easy': { base: 'stand', wall: 0.72, a: { foot_l: [0.1, 0.3, 6, 0], foot_r: [-0.1, -0.15, 4, 0], arms: 'wall', wall: 0.72, wallY: 1.35, balance: false, z: 0.14, drop: 0.04, lean: 4 }, cam: SIDE },
+    'deep-squat': { base: 'stand', a: { foot_l: [0.19, 0.05, 26, 0], foot_r: [-0.19, 0.05, 26, 0], drop: 0.55, lean: 32, arms: 'pray', neck: 12 }, cam: { yaw: 50, up: 8 } },
+    'deep-squat#easy': { base: 'stand', a: { foot_l: [0.18, 0.05, 22, 0], foot_r: [-0.18, 0.05, 22, 0], drop: 0.36, lean: 36, arms: 'thighs', neck: 14 }, cam: { yaw: 50, up: 8 } },
+    'hip-stretch': { base: 'kneel', a: { push: 0.08, step: 0.04, lean: -4, arch: 4, arms: 'hips' }, arrow: 1, cam: SIDE },
+    'hip-stretch#easy': { base: 'kneel', a: { push: 0.03, step: -0.06, lean: 0, arch: 2, arms: 'hips' }, cam: SIDE }
   };
 
   /* ---------- blending ---------- */
@@ -42,7 +70,8 @@
   function pose(id, p = 0, o = {}) {
     const d = get(id); if (!d) return null;
     const P = d.b ? blend(d.a, Object.assign({}, d.a, d.b), C.clamp(p, 0, 1), d) : Object.assign({}, d.a);
-    if (d.fn) Object.assign(P, d.fn(p, o));
+    if (d.fn) { const f = d.fn(p, o); for (const k in f) if (f[k] === undefined) delete P[k]; else P[k] = f[k]; }
+    if (P.step != null && P.foot_r) { const t = P.step; P.foot_r = P.foot_r.slice(); P.foot_r[4] = t > 0.04 && t < 0.92 ? 0.07 * Math.sin(Math.PI * (t - 0.04) / 0.88) : 0; }
     P.breath = o.breath || 0;
     const q = C.BASES[d.base](P);
     if (o.breath) { q.chest = (q.chest || 0) - 0.02 * o.breath; q.shrug = (q.shrug || 0) + 0.01 * o.breath; }
