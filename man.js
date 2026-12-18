@@ -59,7 +59,7 @@
     let cam = null, w = 0, h = 0, lost = false, wall = null;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
     function view(c) { cam = c; wall = c.wall; }
-    function size() { const r = quality === 'high' ? Math.min(2, root.devicePixelRatio || 1) : 1, W = Math.round(canvas.clientWidth * r), H = Math.round(canvas.clientHeight * r); if (W !== w || H !== h) { canvas.width = w = W; canvas.height = h = H; } }
+    function size() { const r = quality === 'high' ? Math.min(2, root.devicePixelRatio || 1) : 1, W = canvas.clientWidth ? Math.round(canvas.clientWidth * r) : canvas.width, H = canvas.clientHeight ? Math.round(canvas.clientHeight * r) : canvas.height; if (W !== w || H !== h) { canvas.width = w = W; canvas.height = h = H; } }
     function flatQuad(pts, color) {
       gl.uniformMatrix4fv(uB, false, ident); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts.flat()), gl.DYNAMIC_DRAW);
       const l = gl.getAttribLocation(pr, 'p'); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0); for (const a of ['nm', 'bi', 'bw', 'c']) gl.disableVertexAttribArray(gl.getAttribLocation(pr, a));

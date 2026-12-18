@@ -1,6 +1,7 @@
 /* When the figure moves. phase() is the one place that knows where in an exercise we are: the counter and the figure both use it. */
 (function (root) {
-  const F = root.FIGURES || require('./figures.js'), P = root.PROGRAM || require('./program.js');
+  const F0 = root.FIGURES || require('./figures.js'), P = root.PROGRAM || require('./program.js');
+  const F = { get: id => { const f = F0.get(id), p = root.POSES && root.POSES.get(id); return p ? Object.assign({}, f, { b: p.b ? 1 : 0, cap: p.cap || f.cap, circle: p.circle || f.circle }) : f; }, hasAlt: id => F0.hasAlt(id) }; // labels from figures.js, the movement from poses.js
   const ease = x => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, x)))) / 2;
   const breath = t => Math.sin(t * 2 * Math.PI / 4.5); // one calm breath every 4.5 seconds
   const STEP = 0.9, TURN = 3; // seconds for one marching step, one arm circle or half a cat/reach
@@ -48,32 +49,68 @@
   }
 
   /* ---------- on the page ---------- */
+  // One drawing surface for the workout and one for the how-to sheet, kept and moved between screens: the 3D man (WebGL), or the 2D man
+  // when WebGL is missing, broken or too slow on this phone. At most 30 pictures a second, and only when the picture changes.
   const slow = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  let shown = [], frame = 0, last = 0;
+  const PREF = 'floor90-figure'; let mode = (() => { try { return localStorage.getItem(PREF) || ''; } catch (e) { return ''; } })(); // '' = 3D, 'low' = 3D cheaper, '2d'
+  const pool = {}, times = []; let shown = [], frame = 0, last = 0, ready = false;
+  if (root.MAN && mode !== '2d') root.MAN.load().then(() => { ready = true; shown.forEach(m => { m.r = null; m.key = ''; }); kick(); }).catch(() => setMode('2d'));
+  function setMode(m) { times.length = 0; skip = 3; mode = m; try { localStorage.setItem(PREF, m); } catch (e) { /* */ } for (const k in pool) { pool[k].r && pool[k].r.lose(); delete pool[k]; } shown.forEach(x => { x.r = null; x.key = ''; }); }
+  function surface(kind) { // a canvas with its renderer, made once per kind
+    let p = pool[kind]; if (p && !(p.r && p.r.lost)) return p;
+    const canvas = document.createElement('canvas'); canvas.className = 'man'; let r = null;
+    if (mode !== '2d' && ready && root.MAN) { try { r = root.MAN.create(canvas, mode === 'low' ? 'low' : 'high'); } catch (e) { r = null; } }
+    if (!r && (mode === '2d' || !root.MAN || ready || !root.MAN.create)) r = root.FLAT.create(canvas);
+    return pool[kind] = { canvas, r };
+  }
   // clock() returns { t, st } while the exercise runs and { t } for the calm loop
   function mount(el, id, clock) {
-    const d = F.get(id), t0 = performance.now();
-    el.classList.toggle('two', !!d.inset); el.classList.toggle('beside', !!d.inset && d.a.view === 'low');
-    el.innerHTML = `<div class="step"><b></b><small></small></div><div class="stage">${F.still(id, { p: 0 })}</div>${d.inset ? `<div class="inset"><div></div><small>${d.inset.cap}</small></div>` : ''}`;
-    const m = { el, id, box: el.closest('dialog'), clock: clock || (() => ({ t: (performance.now() - t0) / 1000 })), svg: el.querySelector('.stage svg'), b: el.querySelector('.step b'), small: el.querySelector('.step small'), key: '', inset: el.querySelector('.inset div'), side: -1, note: d.note || '' };
-    shown = shown.filter(x => x.el !== el && x.el.isConnected); shown.push(m); paint(m); if (!frame) frame = requestAnimationFrame(run);
+    const t0 = performance.now(), kind = el.closest('dialog') ? 'sheet' : 'main';
+    el.classList.remove('two', 'beside'); el.innerHTML = '<div class="step"><b></b><small></small></div><div class="stage"></div>';
+    const m = { el, id, kind, box: el.closest('dialog'), clock: clock || (() => ({ t: (performance.now() - t0) / 1000 })), stage: el.querySelector('.stage'), b: el.querySelector('.step b'), small: el.querySelector('.step small'), key: '' };
+    shown = shown.filter(x => x.el !== el && x.el.isConnected && x.kind !== kind); shown.push(m); paint(m); kick();
   }
+  const kick = () => { if (!frame && shown.length) frame = requestAnimationFrame(run); };
+  function attach(m) { const p = surface(m.kind); if (p.canvas.parentNode !== m.stage) m.stage.replaceChildren(p.canvas); m.r = p.r; m.canvas = p.canvas; m.cam = ''; }
   function paint(m) {
+    if (!m.r || !m.r.draw || m.canvas.parentNode !== m.stage || (m.r.lost)) { attach(m); m.key = ''; }
     const c = m.clock(), q = c.st ? work(c.st, c.t) : loop(m.id, c.t), s = slow.matches ? calm(m.id, q, c.t) : q;
-    const key = [s.p.toFixed(4), s.side || 0, (s.rep || 0) % 2, (s.breath || 0).toFixed(2)].join();
-    if (key !== m.key) { m.key = key; F.paintInto(m.svg, m.id, { p: s.p, side: s.side, rep: F.hasAlt(m.id) ? s.rep : 0, breath: s.breath }); }
-    const fade = s.fade == null ? 1 : s.fade; if (fade !== m.fade) { m.fade = fade; m.svg.style.opacity = fade; }
+    const alt = F.hasAlt(m.id) && (s.rep || 0) % 2, side = (s.side || 0) ^ (alt ? 1 : 0), w = m.canvas.clientWidth, h = m.canvas.clientHeight;
+    const key = [s.p.toFixed(4), side, (s.breath || 0).toFixed(2), w, h, m.r.flat ? 1 : 0].join();
+    if (key !== m.key && w && h && root.POSES) {
+      m.key = key; const a = performance.now(), cam = w / h;
+      if (m.cam !== cam.toFixed(2)) { m.r.view(root.POSES.camera(m.id, cam)); m.cam = cam.toFixed(2); }
+      m.r.draw(root.POSES.pose(m.id, s.p, { side, breath: (s.breath || 0) * 0.6 })); api.drawn[m.kind] = (api.drawn[m.kind] || 0) + 1; api.last[m.kind] = { id: m.id, p: s.p, side, label: s.label, flat: !!m.r.flat };
+      measure(m, performance.now() - a);
+    }
+    const fade = s.fade == null ? 1 : s.fade; if (fade !== m.fade) { m.fade = fade; m.canvas.style.opacity = fade; }
     if (s.label !== m.b.textContent) m.b.textContent = s.label;
-    const note = [m.note, s.which].filter(Boolean).join(', '); if (note !== m.small.textContent) m.small.textContent = note;
-    if (m.inset && (s.side || 0) !== m.side) { m.side = s.side || 0; m.inset.innerHTML = F.inset(m.id, m.side); }
+    const note = s.which || ''; if (note !== m.small.textContent) m.small.textContent = note;
+  }
+  // too slow: first a cheaper 3D (no smoothing of edges, fewer pixels), then the 2D man
+  // the time to make a picture, and the time between pictures while it moves (the phone falls behind when its graphics chip is too slow)
+  let lastAt = 0, skip = 3;
+  function measure(m, ms) {
+    const now = performance.now(), gap = lastAt ? now - lastAt : 0; lastAt = now; if (m.r.flat || skip-- > 0) return; // the first pictures also prepare the shaders
+    times.push(Math.max(ms, gap > 40 && gap < 400 ? gap - 33 : 0)); if (times.length < 30) return;
+    const med = times.slice().sort((a, b) => a - b)[15]; times.length = 0;
+    if (med > 20) setMode(mode === 'low' ? '2d' : 'low'); else if (med > 12 && mode === '') setMode('low');
   }
   function run(now) {
-    frame = 0; shown = shown.filter(m => m.el.isConnected && m.el.contains(m.svg) && (!m.box || m.box.open)); // a closed sheet rests
+    frame = 0; shown = shown.filter(m => m.el.isConnected && (!m.box || m.box.open)); // a closed sheet rests
     if (!shown.length) return;
-    if (now - last >= 30) { last = now; shown.forEach(paint); } // about 30 pictures a second is smooth and saves battery
+    if (now - last >= 33) { last = now; shown.forEach(paint); } // at most 30 pictures a second; nothing is drawn while the picture stays the same (pause)
     frame = requestAnimationFrame(run);
   }
-  const api = { phase, work, loop, calm, mount };
+  // a still picture for the lists: one small drawing surface, each exercise drawn once and kept as an image
+  const thumbs = {}; let tc = null, tr = null;
+  function thumb(id) {
+    if (thumbs[id]) return thumbs[id];
+    return thumbs[id] = (ready || mode === '2d' || !root.MAN ? Promise.resolve() : root.MAN.load().then(() => { ready = true; }, () => {})).then(() => {
+      try { if (!tr || (tr.flat && mode !== '2d' && ready)) { tc = document.createElement('canvas'); tc.width = 240; tc.height = 192; tr = (mode !== '2d' && ready && root.MAN && root.MAN.create(tc, 'low')) || root.FLAT.create(tc); }
+        tr.view(root.POSES.camera(id, 1.25)); tr.draw(root.POSES.pose(id, root.POSES.get(id).b ? 1 : 0)); return tc.toDataURL('image/png'); } catch (e) { return ''; } });
+  }
+  const api = { phase, work, loop, calm, mount, thumb, get mode() { return mode; }, setMode, drawn: {}, last: {} };
   if (typeof module !== 'undefined') module.exports = api;
   root.MOTION = api;
 })(typeof self !== 'undefined' ? self : globalThis);

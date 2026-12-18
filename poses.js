@@ -58,8 +58,8 @@
     'deadbug': { base: 'supine', a: { leg_l: { flex: 90, knee: 90, ankle: 10 }, leg_r: { flex: 90, knee: 90, ankle: 10 }, arm_l: { flex: 90, abd: 6, elbow: 4 }, arm_r: { flex: 90, abd: 6, elbow: 4 } }, b: { leg_r: { flex: 22, knee: 6, ankle: 10 }, arm_l: { flex: 168, abd: 8, elbow: 4 } }, cam: FLOOR },
     'heel-tap': { base: 'supine', a: { leg_l: { flex: 90, knee: 90, ankle: 10 }, leg_r: { flex: 90, knee: 90, ankle: 10 }, arm_l: { floor: 1 }, arm_r: { floor: 1 } }, b: { leg_l: { flex: 40, knee: 90, ankle: 10 } }, cam: FLOOR },
     'leg-lower': { base: 'supine', a: { leg_l: { flex: 90, knee: 3, ankle: 15 }, leg_r: { flex: 90, knee: 3, ankle: 15 }, arm_l: { floor: 1 }, arm_r: { floor: 1 } }, b: { leg_l: { flex: 22, knee: 3, ankle: 15 }, leg_r: { flex: 22, knee: 3, ankle: 15 } }, cam: FLOOR },
-    'hollow': { base: 'supine', a: { curl: 0, leg_l: { flex: 0, knee: 3, ankle: 20 }, leg_r: { flex: 0, knee: 3, ankle: 20 }, arm_l: { flex: 170, abd: 6, elbow: 6 }, arm_r: { flex: 170, abd: 6, elbow: 6 } }, b: { curl: 28, leg_l: { flex: 22, knee: 3, ankle: 20 }, leg_r: { flex: 22, knee: 3, ankle: 20 } }, cam: FLOOR },
-    'hollow-tuck': { base: 'supine', a: { curl: 0, leg_l: { flex: 60, knee: 100, ankle: 10 }, leg_r: { flex: 60, knee: 100, ankle: 10 }, arm_l: { flex: 20, abd: 8, elbow: 6 }, arm_r: { flex: 20, abd: 8, elbow: 6 } }, b: { curl: 26, leg_l: { flex: 75, knee: 95, ankle: 10 }, leg_r: { flex: 75, knee: 95, ankle: 10 }, arm_l: { flex: 45, abd: 8, elbow: 6 }, arm_r: { flex: 45, abd: 8, elbow: 6 } }, cam: FLOOR },
+    'hollow': { base: 'supine', cap: { a: 'Start', b: 'Lift and hold' }, a: { curl: 0, leg_l: { flex: 0, knee: 3, ankle: 20 }, leg_r: { flex: 0, knee: 3, ankle: 20 }, arm_l: { flex: 170, abd: 6, elbow: 6 }, arm_r: { flex: 170, abd: 6, elbow: 6 } }, b: { curl: 28, leg_l: { flex: 22, knee: 3, ankle: 20 }, leg_r: { flex: 22, knee: 3, ankle: 20 } }, cam: FLOOR },
+    'hollow-tuck': { base: 'supine', cap: { a: 'Start', b: 'Lift and hold' }, a: { curl: 0, leg_l: { flex: 60, knee: 100, ankle: 10 }, leg_r: { flex: 60, knee: 100, ankle: 10 }, arm_l: { flex: 20, abd: 8, elbow: 6 }, arm_r: { flex: 20, abd: 8, elbow: 6 } }, b: { curl: 26, leg_l: { flex: 75, knee: 95, ankle: 10 }, leg_r: { flex: 75, knee: 95, ankle: 10 }, arm_l: { flex: 45, abd: 8, elbow: 6 }, arm_r: { flex: 45, abd: 8, elbow: 6 } }, cam: FLOOR },
     'knees-chest': { base: 'supine', a: { curl: 6, leg_l: { flex: 118, knee: 120, ankle: 15 }, leg_r: { flex: 118, knee: 120, ankle: 15 }, arm_l: { shin: 1 }, arm_r: { shin: 1 } }, cam: FLOOR },
     'knees-chest#easy': { base: 'supine', a: { curl: 4, leg_l: { flex: 118, knee: 120, ankle: 15 }, leg_r: { flex: 0, knee: 3, ankle: 20 }, arm_l: { shin: 1 }, arm_r: { floor: 1 } }, cam: FLOOR },
 
@@ -83,15 +83,15 @@
     /* ---------- on the side ---------- */
     'side-leg': { base: 'side', a: { top: 0 }, b: { top: 38 }, cam: { yaw: -70, up: 20 } },
     'side-leg-small': { base: 'side', a: { top: 0 }, b: { top: 18 }, cam: { yaw: -70, up: 20 } },
-    'side-plank': { base: 'side', a: { plank: 1, lift: 0 }, b: { lift: 1 }, cam: { yaw: -70, up: 12 } },
-    'side-plank-knee': { base: 'side', a: { plank: 1, knees: 1, lift: 0 }, b: { lift: 1 }, cam: { yaw: -70, up: 12 } },
-    'side-plank-leg': { base: 'side', a: { plank: 1, lift: 1, top: 0 }, b: { top: 22 }, cam: { yaw: -70, up: 12 } },
+    'side-plank': { base: 'side', cap: { a: 'Start', b: 'Hips up and hold' }, a: { plank: 1, lift: 0 }, b: { lift: 1 }, cam: { yaw: -70, up: 12 } },
+    'side-plank-knee': { base: 'side', cap: { a: 'Start', b: 'Hips up and hold' }, a: { plank: 1, knees: 1, lift: 0 }, b: { lift: 1 }, cam: { yaw: -70, up: 12 } },
+    'side-plank-leg': { base: 'side', cap: { a: 'Side plank', b: 'Top leg up and hold' }, a: { plank: 1, lift: 1, top: 0 }, b: { top: 22 }, cam: { yaw: -70, up: 12 } },
 
     /* ---------- sitting ---------- */
     'table-hold': { base: 'sit', a: { table: 0 }, b: { table: 1 }, cam: SIDE },
     'rev-plank': { base: 'sit', a: { table: 0, straight: 1 }, b: { table: 1 }, cam: SIDE },
     'ham-stretch': { base: 'sit', a: { fold: 42, round: 6, arm_l: { flex: 85, abd: 6, elbow: 6 }, arm_r: { flex: 85, abd: 6, elbow: 6 } }, cam: SIDE },
-    'ham-stretch#easy': { base: 'sit', a: { fold: 22, knees: 30, arm_l: { flex: 55, abd: 6, elbow: 30 }, arm_r: { flex: 55, abd: 6, elbow: 30 } }, cam: SIDE },
+    'ham-stretch#easy': { base: 'sit', a: { fold: 22, knees: 30, thighs: 1 }, cam: SIDE },
     'hip-stretch#easy': { base: 'kneel', a: { push: 0.03, step: -0.06, lean: 0, arch: 2, arms: 'hips' }, cam: SIDE }
   };
 
@@ -112,7 +112,7 @@
   }
   function pose(id, p = 0, o = {}) {
     const d = get(id); if (!d) return null;
-    const P = d.b ? blend(d.a, Object.assign({}, d.a, d.b), C.clamp(p, 0, 1), d) : Object.assign({}, d.a);
+    const P = d.b ? blend(d.a, Object.assign({}, d.a, d.b), C.clamp(p, 0, 1), d) : Object.assign({}, d.a); if (d.circle) P.circ = p; // arm circles go round and round
     if (d.fn) { const f = d.fn(p, o); for (const k in f) if (f[k] === undefined) delete P[k]; else P[k] = f[k]; }
     if (P.step != null && P.foot_r) { const t = P.step; P.foot_r = P.foot_r.slice(); P.foot_r[4] = t > 0.04 && t < 0.92 ? 0.07 * Math.sin(Math.PI * (t - 0.04) / 0.88) : 0; }
     P.breath = o.breath || 0;

@@ -164,9 +164,10 @@
     const s = P.buildSession(d, slot, S.swaps), seen = {}, items = [];
     s.steps.forEach(st => { if (!seen[st.planned]) items.push(seen[st.planned] = { st, n: 0 }); seen[st.planned].n++; });
     view.innerHTML = `<h1>${s.title}</h1><p class="soft">Day ${d}, ${slotName(slot).toLowerCase()}. ${mmss(s.total)} with warm-up and rests.</p>
-      <ul class="list">${items.map((x, i) => `<li><button data-x="ex" data-v="${i}"><span class="thumb">${FIGURES.figure(x.st.id, { small: true })}</span><span><b>${P.look(x.st.id).name}</b>${x.n > 1 ? x.n + ' rounds of ' : ''}${x.st.reps ? x.st.reps + ' reps' : x.st.sec + ' s'}${P.look(x.st.id).sides === 2 ? ' each side' : ''}</span></button></li>`).join('')}</ul>
+      <ul class="list">${items.map((x, i) => `<li><button data-x="ex" data-v="${i}"><span class="thumb"><img alt="" data-thumb="${x.st.id}"></span><span><b>${P.look(x.st.id).name}</b>${x.n > 1 ? x.n + ' rounds of ' : ''}${x.st.reps ? x.st.reps + ' reps' : x.st.sec + ' s'}${P.look(x.st.id).sides === 2 ? ' each side' : ''}</span></button></li>`).join('')}</ul>
       <p class="soft">Tap an exercise to see how it works or to pick an easier one.</p>
       <div class="sticky"><button class="main" data-x="start">Start</button></div>`;
+    view.querySelectorAll('[data-thumb]').forEach(img => MOTION.thumb(img.dataset.thumb).then(u => { if (u) img.src = u; }));
     view.onstart = () => needSafety(() => startPlay(d, slot));
     view.onex = i => exSheet(items[i].st, changed => { if (changed) { const y = view.scrollTop; drawPreview(d, slot); view.scrollTop = y; } });
   }

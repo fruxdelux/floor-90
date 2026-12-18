@@ -11,7 +11,7 @@ button.main { background: var(--mark); border-color: var(--mark); color: var(--d
 button.wide, .file { width: 100%; margin-bottom: 10px; }
 button:focus-visible, a:focus-visible, .file:focus-within { outline: 3px solid var(--rest); outline-offset: 2px; }
 button[aria-pressed=true] { border-color: var(--mark); }
-svg.fig { display: block; width: 100%; height: 100%; }
+svg.fig { display: block; width: 100%; height: 100%; } canvas.man { display: block; width: 100%; height: 100%; border-radius: 10px; } .list .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
 /* the animated figure: step name on top, the figure, and sometimes a small second view */
 .draw { display: flex; flex-direction: column; } .step { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; line-height: 1.2; flex: none; padding: 0 4px; } .step b { color: var(--mark); font-size: 20px; } .step small { color: var(--soft); font-size: 15px; text-align: right; }
 .stage { flex: 1; min-height: 0; } .inset { flex: 0 0 36%; min-height: 0; display: flex; align-items: center; gap: 8px; border-top: 2px solid var(--line); padding-top: 4px; } .inset div { flex: 1; height: 100%; min-width: 0; } .inset small { width: 84px; font-size: 15px; line-height: 1.2; color: var(--soft); }

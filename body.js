@@ -301,7 +301,9 @@
       const fold = (o.fold || 0) * D, q = { frame: M.from([0, 1, -0.25], [0, 0, 1]), pelvis: [0, 0.115, 0], pitch: fold * 0.6, spine: fold * 0.25 + (o.round || 0) * D, chest: fold * 0.15, neck: -fold * 0.2 + 4 * D, head: 0 };
       const T = trunk(q);
       for (const s of 'lr') { const sg = s === 'l' ? 1 : -1, H = T['hipjoint_' + s], bend = (o.knees || 0) * D, reach = Math.sqrt(R.thigh ** 2 + R.shin ** 2 + 2 * R.thigh * R.shin * Math.cos(bend)) * 0.995, dy = H[1] - 0.075, ankle = [H[0] + sg * 0.02, 0.075, H[2] + Math.sqrt(Math.max(0, reach * reach - dy * dy))];
-        q['leg_' + s] = { foot: { ankle, F: footFrame(v.norm(v.sub(ankle, H)), [0, 1, 0.25]), toes: null }, pole: [0, 1, 0] }; q['arm_' + s] = armFK(T, s, Object.assign({ flex: 75, abd: 4, elbow: 6, palm: [0, -1, 0] }, o['arm_' + s] || {})); }
+        q['leg_' + s] = { foot: { ankle, F: footFrame(v.norm(v.sub(ankle, H)), [0, 1, 0.25]), toes: null }, pole: [0, 1, 0] };
+        if (o.thighs) { const k = ik(H, ankle, R.thigh, R.shin, [0, 1, 0]).mid; q['arm_' + s] = { hand: v.add(v.mix(H, k, 0.62), [sg * 0.01, 0.075, 0]), pole: [sg, 0.3, -0.5], palm: [0, -1, 0], dir: v.norm(v.sub(k, H)), planted: true }; } // hands resting on the thighs
+        else q['arm_' + s] = armFK(T, s, Object.assign({ flex: 75, abd: 4, elbow: 6, palm: [0, -1, 0] }, o['arm_' + s] || {})); }
       q.base = 'sit'; return q;
     },
     /* half kneeling: right knee down, left foot in front. push: hips forward (m) */

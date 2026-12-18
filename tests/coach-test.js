@@ -14,7 +14,7 @@ const V1 = (({ off, ...x }) => x)(BASE), V3 = { ...BASE, music: false, vol: 3, t
     const c = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, serviceWorkers: o.block ? 'block' : 'allow' }), p = await c.newPage();
     if (!o.real) { await c.addInitScript({ path: path.join(__dirname, 'fake-audio.js') }); await p.clock.install({ time: new Date('2026-12-16T07:00:00') }); } else await c.addInitScript(() => { window.COACH_LOG = []; });
     if (o.block) await p.route('**/voice/clips.bin', r => r.abort());
-    p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !(o.block && /Failed to load|Service Worker registration blocked/.test(m.text()))) problems.push(m.text()); }); p.on('pageerror', e => problems.push(e.message)); p.on('request', q => { if (!q.url().startsWith(url) && !/^(blob|data):/.test(q.url())) foreign.push(q.url()); });
+    p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message/.test(m.text()) && !(o.block && /Failed to load|Service Worker registration blocked/.test(m.text()))) problems.push(m.text()); }); p.on('pageerror', e => problems.push(e.message)); p.on('request', q => { if (!q.url().startsWith(url) && !/^(blob|data):/.test(q.url())) foreign.push(q.url()); });
     await p.goto(url); await p.evaluate(([k, x]) => localStorage.setItem(k, JSON.stringify(x)), [KEY, saved]); await p.reload(); return p;
   };
   const tap = (p, t) => p.getByRole('button', { name: t, exact: true }).first().click(), count = (p, t) => p.getByRole('button', { name: t, exact: true }).count(), state = p => p.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
