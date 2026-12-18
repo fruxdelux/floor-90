@@ -7,13 +7,13 @@ const { chromium } = require(process.env.PLAYWRIGHT || path.join(process.env.APP
   const out = process.argv[2] || 'screenshots/session.mp4', secs = +(process.argv[3] || 60), FPS = 30, W = 390, H = 844;
   const s = await serve(0), url = `http://127.0.0.1:${s.address().port}/`, b = await chromium.launch({ channel: 'chrome', args: (process.env.GL || '--use-angle=swiftshader --enable-unsafe-swiftshader').split(' ').concat(['--mute-audio']) });
   const c = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }), p = await c.newPage();
-  await c.addInitScript({ path: path.join(__dirname, '../tests/fake-audio.js') }); await p.clock.install({ time: new Date('2026-12-16T07:00:00') });
+  await c.addInitScript({ path: path.join(__dirname, '../tests/fake-audio.js') }); await p.clock.install({ time: new Date('2026-12-16T07:00:00') }); await p.clock.pauseAt(new Date('2026-12-16T07:00:01')); // time moves only when the recording says so
   p.on('pageerror', e => console.log('err', e.message));
   await p.goto(url); await p.evaluate(() => localStorage.setItem('floor90-v1', JSON.stringify({ v: 1, current: 1, done: {}, log: [], safetyOk: true, gapOk: '2026-12-15', music: true, vol: 2, track: 1, voice: 'full' }))); await p.reload();
   const tap = t => p.getByRole('button', { name: t, exact: true }).first().click();
-  await tap('Open morning'); await tap('Start'); await p.waitForSelector('.play'); for (let i = 0; i < 40 && !(await p.evaluate(() => COACH_LOG.some(e => e.say))); i++) await p.clock.runFor(50);
+  await tap('Open morning'); await tap('Start'); await p.waitForSelector('.play'); for (let i = 0; i < 200 && !(await p.evaluate(() => COACH_LOG.some(e => e.say))); i++) { await p.clock.runFor(50); await p.waitForTimeout(20); }
   await tap('Next'); await tap('Next'); await p.clock.runFor(300); await tap('Start now'); // the upside-down V
-  await p.waitForFunction(() => MUSIC.state().playing, null, { timeout: 15000 }); await p.clock.runFor(17500);
+  for (let i = 0; i < 300 && !(await p.evaluate(() => MUSIC.state().playing)); i++) { await p.clock.runFor(50); await p.waitForTimeout(20); } await p.clock.runFor(17000);
   const start = await p.evaluate(() => performance.now() / 1000), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'session-'));
   for (let f = 0; f < secs * FPS; f++) { await p.clock.runFor(f % 3 === 2 ? 34 : 33); await p.screenshot({ path: path.join(dir, String(f).padStart(5, '0') + '.jpg'), type: 'jpeg', quality: 82 }); }
   // the sound of these seconds, mixed offline from what the app planned
