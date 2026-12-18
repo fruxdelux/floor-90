@@ -26,10 +26,13 @@ for (const id of ids) {
     }
     const a = POSES.pose(id, 0, { side }), b = POSES.pose(id, 1, { side: (e.alt ? 1 - side : side) }); // where one repetition ends the next begins (alt: the other side)
   }
+  // the camera: the whole body at every moment, for the shapes the picture has on a phone (workout panel, how-to sheet, list)
+  r.frame = 0; for (const aspect of [0.85, 1.25, 1.6, 2]) { const c = POSES.camera(id, aspect), e = v.norm(v.sub(c.eye, c.at)), x = v.norm(v.cross([0, 1, 0], e)), y = v.cross(e, x), tn = Math.tan(c.fov / 2);
+    for (const side of sides) for (let i = 0; i <= 16; i++) { const T = POSES.pose(id, i / 16, { side }); for (const k of R.names) for (const p of [T[k].head, T[k].tail]) { const q = v.sub(p, c.eye), z = -v.dot(q, e), m = 0.09 / (z * tn); r.frame = Math.max(r.frame, Math.abs(v.dot(q, x)) / (z * tn * aspect) + m / aspect, Math.abs(v.dot(q, y)) / (z * tn) + m); } } }
   for (const k of ['slide', 'stretch', 'miss', 'jump']) worst[k] = Math.max(worst[k], r[k]); worst.floor = Math.min(worst.floor, r.floor);
   report.push(r);
 }
-const bad = report.filter(r => r.slide > 0.005 || r.stretch > 0.002 || r.miss > 0.004 || r.floor < -0.012 || r.jump > 0.06 || (STRAIGHT[r.id] && r.line > STRAIGHT[r.id] / 100) || r.base > 0.005);
-for (const r of report) console.log((bad.includes(r) ? 'FAIL ' : 'ok   ') + r.id.padEnd(18), `slide ${cm(r.slide)} stretch ${cm(r.stretch)} reach ${cm(r.miss)} floor ${cm(r.floor)} jump ${cm(r.jump)}${STRAIGHT[r.id] ? ' line ' + cm(r.line) : ''}${r.base ? ' outside base ' + cm(r.base) : ''}`);
-console.log(bad.length ? `FAIL  ${bad.length} of ${report.length}` : `PASS  all ${report.length} exercise screens: nothing slides, bones keep their length, straight lines and balance hold`);
+const bad = report.filter(r => r.slide > 0.005 || r.stretch > 0.002 || r.miss > 0.004 || r.floor < -0.012 || r.jump > 0.06 || (STRAIGHT[r.id] && r.line > STRAIGHT[r.id] / 100) || r.base > 0.005 || r.frame > 1);
+for (const r of report) console.log((bad.includes(r) ? 'FAIL ' : 'ok   ') + r.id.padEnd(18), `slide ${cm(r.slide)} stretch ${cm(r.stretch)} reach ${cm(r.miss)} floor ${cm(r.floor)} jump ${cm(r.jump)}${STRAIGHT[r.id] ? ' line ' + cm(r.line) : ''}${r.base ? ' outside base ' + cm(r.base) : ''} picture ${(100 * r.frame).toFixed(0)}%`);
+console.log(bad.length ? `FAIL  ${bad.length} of ${report.length}` : `PASS  all ${report.length} exercise screens: nothing slides, bones keep their length, straight lines and balance hold, the whole body always in the picture`);
 process.exitCode = bad.length ? 1 : 0;

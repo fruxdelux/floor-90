@@ -91,7 +91,7 @@
   // the time to make a picture, and the time between pictures while it moves (the phone falls behind when its graphics chip is too slow)
   let lastAt = 0, skip = 3;
   function measure(m, ms) {
-    const now = performance.now(), gap = lastAt ? now - lastAt : 0; lastAt = now; if (m.r.flat || skip-- > 0) return; // the first pictures also prepare the shaders
+    const now = performance.now(), gap = lastAt ? now - lastAt : 0; lastAt = now; if (m.r.flat || root.FIGURE_FIXED || skip-- > 0) return; // the first pictures also prepare the shaders
     times.push(Math.max(ms, gap > 40 && gap < 400 ? gap - 33 : 0)); if (times.length < 30) return;
     const med = times.slice().sort((a, b) => a - b)[15]; times.length = 0;
     if (med > 20) setMode(mode === 'low' ? '2d' : 'low'); else if (med > 12 && mode === '') setMode('low');

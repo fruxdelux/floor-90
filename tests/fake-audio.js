@@ -5,3 +5,4 @@ window.COACH_LOG = [];
   Object.defineProperty(BaseAudioContext.prototype, 'currentTime', { configurable: true, get() { return this instanceof OfflineAudioContext ? d.get.call(this) : performance.now() / 1000; } });
   Object.defineProperty(BaseAudioContext.prototype, 'state', { configurable: true, get() { const r = s.get.call(this); return this instanceof OfflineAudioContext || r === 'closed' ? r : window.AUDIO_DOWN ? 'suspended' : 'running'; } });
 })();
+window.FIGURE_FIXED = true; // the test clock jumps, so the app must not judge this computer too slow for 3D (tests/features-test.js checks that switch on its own)

@@ -6,7 +6,11 @@ A 90-day bodyweight plan: 10 minutes in the morning, 10 in the evening. Plain HT
 |---|---|
 | `exercises.js` | Names, how-to texts, levels and easier options |
 | `program.js` | The weekly layout and the tables that build all 180 sessions |
-| `figures.js` | The animated man: start and end pose of each exercise, and how he is drawn |
+| `body.js`, `poses.js`, `body-skel.js` | The 3D man's movement: a few body-language numbers per exercise, turned into a skeleton with planted hands and feet |
+| `man.js`, `man/` | Draws the 3D man with plain WebGL (`tools/build-man.py` makes `man/`) |
+| `flat.js` | The same man drawn in 2D, for phones without WebGL or too slow for it |
+| `figures.js` | Labels for each step of the movement (and the old 2D poses) |
+| `LICENCES.md` | Where every part comes from |
 | `motion.js` | Timing: one clock for the rep counter and the figure |
 | `music.js`, `music/` | Background music in time with the exercise: WORK and REST layers, beat grid in `music/MUSIC.md` |
 | `guide.js` | What the coach says and on which second (a plan for every part of a session) |
@@ -26,4 +30,5 @@ Checks (the browser ones need Chrome and playwright-core; set `PLAYWRIGHT` to it
     node tests/features-test.js
     node tests/guide-test.js
     node tests/coach-test.js
-    node tests/draw-sheets.js
+    node tests/figure-test.js
+    node tools/sheet.js screenshots/figures-3d-1.png pushup,squat 6   (pictures of exercises, 3D)
