@@ -55,22 +55,22 @@
   }
   // free limbs by angles in the trunk's own frame. Arm: flex 0 = hanging along the body, 90 = straight ahead, 180 = overhead; abd = out to the side
   function armDir(F, s, flex, abd = 0, across = 0) {
-    const sg = s === 'l' ? 1 : -1; let d = v.mul(F[1], -1); d = v.rot(d, F[0], -flex * D); d = v.rot(d, F[2], -sg * abd * D); return across ? v.rot(d, F[1], -sg * across * D) : d;
+    const sg = s === 'l' ? 1 : -1; let d = v.mul(F[1], -1); d = v.rot(d, F[0], -flex * D); d = v.rot(d, F[2], sg * abd * D); return across ? v.rot(d, F[1], -sg * across * D) : d;
   }
   function armFK(T, s, o) { // o: flex, abd, across, elbow (bend), twist of the elbow direction
     const F = T.frames.chest, S = T['shoulder_' + s], u = armDir(F, s, o.flex || 0, o.abd || 0, o.across || 0), sg = s === 'l' ? 1 : -1;
-    let ant = v.perp(o.bendTo ? o.bendTo : v.add(F[2], v.mul(F[1], 0.25)), u); // the forearm bends to the front of the upper arm
-    if (o.out) ant = v.rot(ant, u, sg * o.out * D);
-    const mid = v.add(S, v.mul(u, R.arm)), fd = v.rot(u, v.cross(u, ant), (o.elbow || 0) * D), end = v.add(mid, v.mul(fd, R.fore));
+    let h = v.rot(F[0], F[2], sg * (o.abd || 0) * D); if (o.across) h = v.rot(h, F[1], -sg * o.across * D); if (o.out) h = v.rot(h, u, sg * o.out * D); // the elbow's hinge
+    const mid = v.add(S, v.mul(u, R.arm)), fd = v.rot(u, h, -(o.elbow || 0) * D), end = v.add(mid, v.mul(fd, R.fore)), ant = v.perp(v.sub(fd, u), u);
     return { hand: end, pole: v.mul(ant, -1), palm: o.palm || v.mul(F[0], -sg), dir: o.hand ? o.hand : fd, fk: { mid, end } };
   }
   // leg: flex 0 = straight down along the trunk, 90 = thigh forward; abd = out; knee = bend; ankle: + points the toes
   function legFK(T, s, o) {
-    const F = T.frames.hips, H = T['hipjoint_' + s], sg = s === 'l' ? 1 : -1; let u = v.mul(F[1], -1); u = v.rot(u, F[0], -(o.flex || 0) * D); u = v.rot(u, F[2], -sg * (o.abd || 0) * D);
-    const knee = v.add(H, v.mul(u, R.thigh)), back = v.perp(v.mul(F[2], -1), u), sd = v.rot(u, v.cross(u, back), (o.knee || 0) * D), ankle = v.add(knee, v.mul(sd, R.shin));
-    let ff = v.perp(F[2], sd); ff = v.rot(ff, v.cross(sd, ff), -(o.ankle || 0) * D); // the foot at a right angle to the shin, toes forward
+    const F = T.frames.hips, H = T['hipjoint_' + s], sg = s === 'l' ? 1 : -1; let u = v.mul(F[1], -1); u = v.rot(u, F[0], -(o.flex || 0) * D); u = v.rot(u, F[2], sg * (o.abd || 0) * D);
+    const hg = v.rot(F[0], F[2], sg * (o.abd || 0) * D), knee = v.add(H, v.mul(u, R.thigh)), sd = v.rot(u, hg, (o.knee || 0) * D), ankle = v.add(knee, v.mul(sd, R.shin)), back = v.perp(v.sub(sd, u), u);
+    let ff = v.rot(sd, hg, -90 * D); ff = v.rot(ff, hg, (o.ankle || 0) * D); // the foot at a right angle to the shin, toes forward; ankle > 0 points the toes
     return { knee, ankle, foot: { F: footFrame(sd, ff) }, pole: back.map(x => -x), fk: true };
   }
+  const footBy = (toes, dorsum) => { const f = v.norm(toes), u = v.perp(dorsum, f); return [v.cross(u, f), u, f]; };
   const footFrame = (shinDir, toes) => { const f = v.norm(toes), u = v.perp(v.mul(shinDir, -1), f); return [v.cross(u, f), u, f]; };
   // a foot resting on the floor: ball = point on the floor under the ball of the foot; out = toes turned out (deg); pitch = heel lifted (deg); F0 = which way it points
   function footAt(s, ball, out = 0, pitch = 0, F0) {
@@ -193,18 +193,21 @@
       const hipY = KNEE + R.thigh, P = BASES.quad, rnd = (o.cat || 0) * D;
       const base = (pitch, sh) => ({ pelvis: [o.x || 0, hipY + R.hipDrop, -0.0], frame: FACE_DOWN, pitch: pitch - rnd * 0.5, spine: rnd * 0.9 - 2 * D, chest: rnd * 0.6 + 2 * D, neck: (o.neck != null ? o.neck : -8) * D - rnd * 0.4, head: (o.nod != null ? o.nod : -10) * D - rnd * 0.3, protract: (4 + (o.cat || 0) * 0.3) * D, roll: (o.roll || 0) * D, twist: (o.twist || 0) * D });
       if (!P.c) { const arm = (R.arm + R.fore) * 0.97; const pitch = solve(p => trunk(base(p, 0)).shoulder_l[1] - WRIST - arm, -30 * D, 30 * D); const T = trunk(base(pitch, 0)); P.c = { pitch, hands: { l: [T.shoulder_l[0] + 0.03, WRIST, T.shoulder_l[2]], r: [T.shoulder_r[0] - 0.03, WRIST, T.shoulder_r[2]] }, knees: { l: [T.hipjoint_l[0], T.hipjoint_l[1] - R.thigh, T.hipjoint_l[2]], r: [T.hipjoint_r[0], T.hipjoint_r[1] - R.thigh, T.hipjoint_r[2]] } }; }
-      const q = base(P.c.pitch), T = trunk(q), arm = (R.arm + R.fore) * 0.985;
-      // the hips stay over the knees: lift the pelvis back to thigh length
-      for (let i = 0; i < 3; i++) { const t = trunk(q), d = v.len(v.sub(t.hipjoint_l, P.c.knees.l)) - R.thigh; q.pelvis = v.add(q.pelvis, [0, -d, 0]); }
+      const q = base(P.c.pitch), arm = (R.arm + R.fore) * 0.985;
+      const fixH = () => { for (let i = 0; i < 3; i++) { const t = trunk(q), d = v.len(v.sub(t.hipjoint_l, P.c.knees.l)) - R.thigh; q.pelvis = v.add(q.pelvis, [0, -d, 0]); } };
+      const far = () => { fixH(); const t = trunk(q); return Math.max(...'lr'.split('').filter(s => !o['arm_' + s] && o['up_' + s] == null).map(s => v.len(v.sub(t['shoulder_' + s], P.c.hands[s])))) - arm * 0.99; };
+      if (far() > 0) { const p0 = q.pitch; q.pitch = solve(pp => { q.pitch = pp; return far(); }, p0, p0 + 0.6, 30); far(); } // rounding or turning the back: the trunk tips a little so the planted hands stay in reach
+      fixH();
       const T2 = trunk(q);
       for (const s of 'lr') {
         const sg = s === 'l' ? 1 : -1, ra = o['arm_' + s] || 0, rl = o['leg_' + s] || 0, S = T2['shoulder_' + s], H = T2['hipjoint_' + s];
-        if (o['up_' + s] != null) { const u = o['up_' + s]; const a = armFK(T2, s, { flex: mixn(0, 0, u), abd: 90 * u, elbow: (o.upElbow || 0) * u + 10 * (1 - u) }); a.hand = v.mix(P.c.hands[s], a.hand, smooth(u)); a.planted = true; a.pole = v.norm(v.mix([sg * 0.7, 0.2, -0.7], [0, -1, 0], u)); a.palm = v.norm(v.mix([0, -1, 0], [0, 0, 1], u)); q['arm_' + s] = a; }
+        if (o['up_' + s] != null) { const u = o['up_' + s], ax = T2.frames.chest[1], d = v.rot([0, -1, 0.05], ax, sg * Math.PI * smooth(u)), len = (R.arm + R.fore) * (o.upElbow ? 0.55 : 0.97); q['arm_' + s] = { hand: v.add(v.mix(v.add(S, v.mul(d, len)), P.c.hands[s], (1 - smooth(Math.min(1, u * 4))) ), [0, 0, 0]), pole: v.norm(v.mix([sg * 0.7, 0.2, -0.7], o.upElbow ? d : [0, 0, -1], smooth(u))), palm: v.norm(v.mix([0, -1, 0], [0, 0, 1], u)), dir: v.norm(v.mix([sg * 0.1, 0, 1], d, smooth(Math.min(1, u * 2)))), planted: true }; }
         else if (ra) { const out = v.add(S, [sg * 0.02, 0.02, arm]); q['arm_' + s] = { hand: v.add(v.mix(P.c.hands[s], out, ra), [0, 0.07 * Math.sin(Math.PI * Math.min(1, ra * 1.6)) * (1 - ra), 0]), pole: v.norm(v.mix([sg * 0.7, 0.2, -0.7], [sg * 0.15, -1, 0], ra)), palm: v.norm(v.mix([0, -1, 0], [-sg, 0, 0], ra)), dir: [0, 0.02, 1], planted: true }; }
         else q['arm_' + s] = { hand: P.c.hands[s], pole: v.norm([sg * 0.7, 0.2, -0.7]), palm: [0, -1, 0], dir: [sg * 0.1, 0, 1], planted: true };
         const kd = P.c.knees[s];
-        if (rl) { const knee = v.mix(kd, v.add(H, [0, 0, -R.thigh]), rl), sd = v.norm(v.mix([0, 0.03, -1], [0, 0, -1], rl)); q['leg_' + s] = { knee: v.add(H, v.mul(v.norm(v.sub(knee, H)), R.thigh)), shinDir: sd, foot: { F: footFrame(sd, v.rot([0, 0, -1], [1, 0, 0], (-15 + 75 * rl) * D)) }, pole: [0, -1, 0] }; }
-        else q['leg_' + s] = { knee: kd, shinDir: [0, 0.03, -1], foot: { F: footFrame([0, 0.03, -1], [0, -0.25, -1]) }, pole: [0, -1, 0] };
+        const toes = rl => v.rot([0, 0, -1], [1, 0, 0], (-8 - 82 * rl) * D), foot = rl => ({ F: footBy(toes(rl), v.rot(toes(rl), [1, 0, 0], -90 * D)) });
+        if (rl) { const knee = v.mix(kd, v.add(H, [0, 0, -R.thigh]), rl), sd = v.norm(v.mix([0, 0.03, -1], [0, 0, -1], rl)); q['leg_' + s] = { knee: v.add(H, v.mul(v.norm(v.sub(knee, H)), R.thigh)), shinDir: sd, foot: foot(rl), pole: [0, -1, 0] }; }
+        else q['leg_' + s] = { knee: kd, shinDir: [0, 0.03, -1], foot: foot(0), pole: [0, -1, 0] };
       }
       q.base = 'quad'; q.support = ['hand_l', 'hand_r', 'shin_l', 'shin_r'].filter(k => !(o['arm_' + k.slice(-1)] || o['up_' + k.slice(-1)] || o['leg_' + k.slice(-1)]) || !k.startsWith(o['leg_' + k.slice(-1)] ? 'shin' : 'hand')); return q;
     },
@@ -212,65 +215,83 @@
     supine(o) {
       const curl = (o.curl || 0) * D, hipY = 0.105 + (o.lift || 0), shY = 0.11;
       const shoulderZ = 0.5, feetZ = o.feetZ != null ? o.feetZ : -0.42;
-      const q = { frame: FACE_UP, pelvis: [0, hipY, 0], pitch: 0, spine: 0, chest: -curl * 0.6, neck: (o.neck != null ? o.neck : -4) * D - curl * 0.5, head: -curl * 0.3 + (o.nod || 0) * D };
+      const q = { frame: FACE_UP, pelvis: [0, hipY, 0], pitch: 0, spine: 0, chest: curl * 0.6, neck: (o.neck != null ? o.neck : -4) * D + curl * 0.5, head: curl * 0.3 + (o.nod || 0) * D };
       // shoulder blades stay on the floor while the hips lift: the trunk tilts
       const T0 = trunk(q), S0 = v.mix(T0.shoulder_l, T0.shoulder_r, 0.5), H0 = v.mix(T0.hipjoint_l, T0.hipjoint_r, 0.5), len = v.len(v.sub(S0, H0));
       const tilt = Math.asin(clamp((o.lift || 0) / len, -0.95, 0.95)); q.pitch = 0; q.frame = M.from([0, -Math.sin(tilt), Math.cos(tilt)], [0, Math.cos(tilt), Math.sin(tilt)]);
       const T1 = trunk(q), S1 = v.mix(T1.shoulder_l, T1.shoulder_r, 0.5); q.pelvis = v.add(q.pelvis, [0, shY - S1[1] + (o.lift ? 0 : 0) , 0]);
       if (!o.lift) q.pelvis[1] = hipY;
-      q.spine = -curl * 0.4 - (o.arch || 0) * D; const T = trunk(q);
+      q.spine = curl * 0.4 - (o.arch || 0) * D; q.neck += tilt * 1.1; const T = trunk(q); // in a hip lift the neck bends so the head stays down
       for (const s of 'lr') {
         const sg = s === 'l' ? 1 : -1, L = o['leg_' + s], A = o['arm_' + s];
-        if (L && L.foot) { const f = footAt(s, [sg * (L.foot[0] != null ? L.foot[0] : 0.12), 0, L.foot[1] != null ? L.foot[1] : feetZ], 4, 0, TOES_BACK); q['leg_' + s] = { foot: f, pole: [sg * 0.15, 1, 0] }; }
+        if (L && L.foot) { const f = footAt(s, [sg * (L.foot[0] != null ? L.foot[0] : 0.12), 0, L.foot[1] != null ? L.foot[1] : feetZ], 4, 0, TOES_BACK), u = smooth(L.up || 0);
+          if (u > 0) { const H = T['hipjoint_' + s], high = v.add(H, [0, R.thigh * 0.97, -R.shin * 0.3]), path = v.add(v.mix(f.ankle, high, u), [0, 0.06 * Math.sin(Math.PI * u), 0]); q['leg_' + s] = { foot: { ankle: path, F: M.rot(f.F, [1, 0, 0], -40 * D * u), toes: null }, pole: [sg * 0.15, 1, 0] }; }
+          else q['leg_' + s] = { foot: f, pole: [sg * 0.15, 1, 0] }; }
         else q['leg_' + s] = legFK(T, s, L || { flex: 0, knee: 3, ankle: 20 });
-        q['arm_' + s] = A && A.hand ? Object.assign({ planted: true, pole: [sg * 0.5, 0.3, -0.6], palm: [0, -1, 0] }, A) : armFK(T, s, Object.assign({ flex: 8, abd: 12, elbow: 8 }, A || {}));
+        if (A && A.floor) { const S0 = T0['shoulder_' + s]; q['arm_' + s] = { hand: [S0[0] + sg * 0.1, WRIST, S0[2] - 0.47], pole: [sg * 0.3, 1, 0], palm: [0, -1, 0], dir: [sg * 0.1, 0, -1], planted: true }; }
+        else if (A && A.shin) { const Lq = q['leg_' + s], kn = Lq.knee, an = Lq.ankle; q['arm_' + s] = { hand: v.add(v.mix(kn, an, 0.25), [sg * 0.05, 0.03, 0.02]), pole: [sg * 0.8, -0.2, -0.3], palm: [-sg, 0, 0], dir: v.norm(v.sub(an, kn)), planted: true }; }
+        else q['arm_' + s] = armFK(T, s, Object.assign({ flex: 8, abd: 12, elbow: 8 }, A || {}));
       }
-      q.base = 'supine'; return q;
+      q.base = 'supine'; q.support = 'lr'.split('').filter(s => o['leg_' + s] && o['leg_' + s].foot && !(o['leg_' + s].up > 0)).map(s => 'toes_' + s); return q;
     },
     /* lying on the front, head towards +z. chest: lift of the chest (deg), legs: lift of the legs (deg); forearms: resting on the forearms */
     prone(o) {
-      const lift = (o.chest || 0) * D, q = { frame: FACE_DOWN, pelvis: [0, 0.1, 0], pitch: 0, spine: -lift * 0.55, chest: -lift * 0.45, neck: -(o.neck || 4) * D + lift * 0.3, head: (o.nod || 0) * D };
+      let lift = (o.chest || 0) * D; const q = { frame: FACE_DOWN, pelvis: [0, 0.1, 0], pitch: 0, spine: -lift * 0.55, chest: -lift * 0.45, neck: -(o.neck || 4) * D + lift * 0.3, head: (o.nod || 0) * D };
+      if (o.fore) { lift = solve(l => { q.spine = -l * 0.55; q.chest = -l * 0.45; return trunk(q).shoulder_l[1] - ELBOW - R.arm * 0.98; }, 0, 60 * D); q.spine = -lift * 0.55; q.chest = -lift * 0.45; q.neck = lift * 0.5 - 6 * D; }
       const T = trunk(q);
       for (const s of 'lr') {
         const sg = s === 'l' ? 1 : -1;
         q['leg_' + s] = legFK(T, s, { flex: -(o.legs || 0) - 2, abd: 3, knee: 2, ankle: 70 });
-        const A = o['arm_' + s] || {}; q['arm_' + s] = A.hand ? Object.assign({ planted: true, pole: [sg * 0.3, 1, 0], palm: [0, -1, 0] }, A) : armFK(T, s, Object.assign({ flex: 0, abd: 8, elbow: 5, palm: [0, 1, 0] }, A));
+        const A = o['arm_' + s] || {}, Tn = trunk(q), S = Tn['shoulder_' + s];
+        if (o.fore) { const el = [S[0] + sg * 0.03, ELBOW, S[2] + 0.02]; q['arm_' + s] = { hand: v.add(el, [-sg * 0.06, WRIST - ELBOW, Math.sqrt(R.fore ** 2 - 0.0036 - (WRIST - ELBOW) ** 2)]), pole: [sg * 0.15, -1, -0.3], palm: [0, -1, 0], dir: [-sg * 0.2, 0, 1], planted: true }; }
+        else if (o.pillow) { const H = Tn.head.head; q['arm_' + s] = { hand: [sg * 0.05, 0.07, H[2] + 0.12], pole: [sg, -0.2, 0.2], palm: [0, -1, 0], dir: [-sg, 0, 0.2], planted: true }; }
+        else q['arm_' + s] = armFK(Tn, s, Object.assign({ flex: -(o.chest || 0) * 0.8 - 8, abd: 8, elbow: 5, palm: [0, 1, 0] }, A));
       }
-      q.base = 'prone'; return q;
+      q.base = 'prone'; q.support = o.fore ? ['fore_l', 'fore_r'] : []; return q;
     },
     /* lying on the right side, head towards +z, facing +x. lift: hips up for the side plank (0..1); knees: knees bent; top: top leg lift (deg) */
     side(o) {
       const fr = M.from([0, 0, 1], [1, 0, 0]); // up along the body, facing +x, the left side is up
-      const knees = !!o.knees, plank = o.plank, top = o.top || 0;
-      const pivot = knees ? [-0.0, KNEE * 0.9, -0.03] : [0, 0.045, -0.02];
-      const make = th => { const dir = [0, Math.sin(th), Math.cos(th)], q = { frame: M.from(dir, [1, 0, 0]), pelvis: [0, 0, 0], neck: (o.neck || 0) * D, tilt: (o.tilt != null ? o.tilt : 8) * D, side: 0 };
-        const dist = knees ? R.thigh * 0.98 : (R.thigh + R.shin) * 0.99, H = v.add(pivot, v.mul(dir, dist)); q.pelvis = [0, 0, 0]; const t = trunk(q), h = v.mix(t.hipjoint_l, t.hipjoint_r, 0.5); q.pelvis = v.sub(H, h); return q; };
-      let th;
-      if (plank) { const C = BASES.side.c || (BASES.side.c = {}), k = knees ? 'k' : 's'; if (C[k] == null) C[k] = solve(t => { const T = trunk(make(t)); return T.shoulder_r[1] - ELBOW - R.arm * 0.99; }, 3 * D, 60 * D); th = mixn(C[k] * 0.32, C[k], o.lift != null ? o.lift : 1); }
-      else th = 0;
+      const knees = !!o.knees, top = o.top || 0, pivot = knees ? [0, KNEE * 0.9, -0.03] : [0, 0.06, -0.02];
+      const dist = knees ? R.thigh * 0.98 : (R.thigh + R.shin) * 0.99;
+      const at = (q, Hr) => { q.pelvis = [0, 0, 0]; const t = trunk(q); q.pelvis = v.sub(Hr, t.hipjoint_r); }; // the lower hip at Hr
+      const straight = th => { const dir = [0, Math.sin(th), Math.cos(th)], q = { frame: M.from(dir, [1, 0, 0]), neck: (o.neck || 0) * D, tilt: (o.tilt != null ? o.tilt : 8) * D }; at(q, v.add(pivot, v.mul(dir, dist))); return q; };
       let q;
-      if (!plank) { q = { frame: fr, pelvis: [0, 0.17, 0], neck: 4 * D, tilt: 22 * D, side: -6 * D }; const t = trunk(q); q.pelvis[0] = 0; }
-      else q = make(th);
-      const T = trunk(q);
-      for (const s of 'lr') {
-        const sg = s === 'l' ? 1 : -1;
-        if (s === 'r') { // the arm underneath: on its elbow, or under the head
-          if (plank) { const S = T.shoulder_r, el = [S[0] - 0.01, ELBOW, S[2] - 0.02]; q.arm_r = { hand: v.add(el, [R.fore * 0.6, 0.0, R.fore * 0.78]), pole: [-0.2, -1, -0.2], palm: [0, -1, 0], dir: [0.6, 0, 0.8], planted: true }; }
-          else q.arm_r = armFK(T, 'r', { flex: 175, abd: 0, elbow: 120, palm: [0, 1, 0] });
-        } else q.arm_l = plank ? armFK(T, 'l', { flex: 0, abd: (o.armUp || 0), elbow: 10, palm: [0, -1, 0] }) : { hand: v.add(T.shoulder_l, [0.18, -0.12, 0.02]).map((x, i) => i === 1 ? Math.max(WRIST, x) : x), pole: [0, 1, -0.3], palm: [0, -1, 0], dir: [0.3, 0, 0.9], planted: true };
-        q['leg_' + s] = s === 'l' ? legFK(T, s, { flex: knees ? 40 : 2, abd: top, knee: knees ? 85 : 2, ankle: 10 }) : legFK(T, s, { flex: knees ? 40 : 2, abd: 0, knee: knees ? 85 : 2, ankle: 10 });
+      if (o.plank) {
+        const C = BASES.side.c || (BASES.side.c = {}), k = knees ? 'k' : 's';
+        if (!C[k]) { const th = solve(t => trunk(straight(t)).shoulder_r[1] - ELBOW - R.arm * 0.99, 3 * D, 60 * D), qt = straight(th), T = trunk(qt); C[k] = { th, S: T.shoulder_r, H: T.hipjoint_r, legs: {} }; const L = limbs(Object.assign(qt, side2(qt, T)), T); for (const s2 of 'lr') C[k].legs[s2] = { ankle: L['shin_' + s2].tail, knee: L['shin_' + s2].head }; }
+        // the elbow stays under the shoulder and the feet stay put; the hips rise from the floor to the straight line
+        const c = C[k], hy = mixn(0.12, c.H[1], o.lift != null ? o.lift : 1), Hr = [c.H[0], hy, pivot[2] + Math.sqrt(Math.max(0, dist * dist - (hy - pivot[1]) ** 2))];
+        q = { frame: fr, neck: (o.neck || 0) * D, tilt: (o.tilt != null ? o.tilt : 8) * D };
+        let dir = v.norm(v.sub(c.S, Hr)); for (let i = 0; i < 4; i++) { q.frame = M.from(dir, [1, 0, 0]); at(q, Hr); const S = trunk(q).shoulder_r, e = v.sub(v.norm(v.sub(c.S, Hr)), v.norm(v.sub(S, Hr))); dir = v.norm(v.add(dir, e)); }
+        const T = trunk(q), el = [c.S[0] - 0.01, ELBOW, c.S[2] - 0.02];
+        q.arm_r = { hand: v.add(el, [R.fore * 0.96, WRIST - ELBOW, R.fore * 0.2]), pole: [-1, 0.3, 0.1], palm: [0, -1, 0], dir: [1, 0, 0.2], planted: true };
+        q.arm_l = armFK(T, 'l', { flex: 0, abd: o.armUp || 0, elbow: 10, palm: [0, -1, 0] });
+        for (const s2 of 'lr') { const g = c.legs[s2];
+          if (knees) { const sd = v.norm([-0.25, s2 === 'r' ? 0 : 0.02, -1]), H = T['hipjoint_' + s2]; q['leg_' + s2] = { knee: v.add(H, v.mul(v.norm(v.sub(g.knee, H)), R.thigh)), shinDir: sd, foot: { F: footBy(v.norm(v.add(sd, [0, 0.12, 0])), [1, 0, 0]) }, pole: [1, 0, 0] }; }
+          else if (s2 === 'l' && top) q.leg_l = legFK(T, 'l', { flex: 2, abd: top, knee: 2, ankle: 10 });
+          else q['leg_' + s2] = { foot: { ankle: g.ankle, F: footBy([1, 0, 0], [0, 0, 1]), toes: null }, pole: [1, 0, 0] }; }
+        q.support = ['fore_r', knees ? 'shin_r' : 'foot_r'];
+      } else { // lying on the side, head on the lower arm, the top leg lifts
+        q = { frame: fr, pelvis: [0, 0.17, 0], neck: 4 * D, tilt: 22 * D, side: -6 * D }; const T = trunk(q), S = T.shoulder_r;
+        q.arm_r = { hand: [S[0] - 0.02, WRIST + 0.01, S[2] + 0.46], pole: [-1, 0.3, 0], palm: [0, -1, 0], dir: [0, 0, 1], planted: true };
+        q.arm_l = { hand: v.add(T.shoulder_l, [0.18, -0.12, 0.02]).map((x, i) => i === 1 ? Math.max(WRIST, x) : x), pole: [0, 1, -0.3], palm: [0, -1, 0], dir: [0.3, 0, 0.9], planted: true };
+        q.leg_l = legFK(T, 'l', { flex: 2, abd: top, knee: 2, ankle: 10 }); q.leg_r = legFK(T, 'r', { flex: 2, abd: 0, knee: 2, ankle: 10 });
       }
+      function side2(qt, T) { const out = {}; for (const s2 of 'lr') out['leg_' + s2] = knees ? (() => { const H = T['hipjoint_' + s2], kk = s2 === 'r' ? [0.04, KNEE, pivot[2]] : [0.04, KNEE + 0.12, pivot[2] + 0.01], knee = v.add(H, v.mul(v.norm(v.sub(kk, H)), R.thigh)), sd = v.norm([-0.25, s2 === 'r' ? 0 : 0.02, -1]); return { knee, shinDir: sd, foot: { F: footBy(v.norm(v.add(sd, [0, 0.12, 0])), [1, 0, 0]) }, pole: [1, 0, 0] }; })() : legFK(T, s2, { flex: 2, abd: 0, knee: 2, ankle: 10 }); out.arm_l = armFK(T, 'l', {}); out.arm_r = armFK(T, 'r', {}); return out; }
       q.base = 'side'; return q;
     },
     /* sitting on the floor facing +z. fold: lean forward (deg); legs straight or knees bent; table: hips up on hands and feet (0..1) */
     sit(o) {
       if (o.table != null) { // hands behind, feet planted (table) or heels down with straight legs (face-up plank)
-        const straight = !!o.straight, hands = { l: [0.17, WRIST, -0.2], r: [-0.17, WRIST, -0.2] }, lift = o.table;
-        const feetZ = straight ? 0.78 : 0.42, feet = s => straight ? { ankle: [s === 'l' ? 0.1 : -0.1, 0.07, feetZ], F: footFrame([0, 0.2, -1], [0, 0.95, 0.3]), toes: null } : footAt(s, [s === 'l' ? 0.14 : -0.14, 0, feetZ + 0.12], 4, 0);
+        const straight = !!o.straight, hands = { l: [0.17, WRIST, -0.2], r: [-0.17, WRIST, -0.2] }, lift = o.table, heel = 0.07, legL = (R.thigh + R.shin) * 0.99;
+        const feetZ = straight ? 0.02 + Math.sqrt(legL * legL - (0.115 - heel) ** 2) : 0.42, feet = s => straight ? { ankle: [s === 'l' ? 0.1 : -0.1, heel, feetZ], F: footFrame([0, 0.05, 1], [0, 0.95, 0.3]), toes: null } : footAt(s, [s === 'l' ? 0.14 : -0.14, 0, feetZ + 0.12], 4, 0);
         const make = (hy, ang) => { const q = { frame: M.from([0, Math.sin(ang), -Math.cos(ang)], [0, Math.cos(ang), Math.sin(ang)]), pelvis: [0, hy, 0.02], neck: (o.neck != null ? o.neck : 10) * D, head: 0, protract: -8 * D }; return q; };
         // trunk angle: shoulders above the hands with straight arms; hips from sitting (0) to lifted (1)
-        const hy = mixn(0.11, straight ? 0.47 : 0.5, lift), ang = solve(a => { const T = trunk(make(hy, a)); return v.len(v.sub(T.shoulder_l, hands.l)) - (R.arm + R.fore) * 0.985; }, -60 * D, 80 * D);
-        const q = make(hy, ang); q.pelvis[2] = 0.02 + (straight ? 0.08 : 0) * lift; const T = trunk(q);
+        let hy = mixn(0.11, straight ? 0.47 : 0.5, lift);
+        if (straight && lift > 0) { const line = h => { const hz = feetZ - Math.sqrt(Math.max(0, legL * legL - (h + 0.005 - heel) ** 2)), q2 = make(h, 0); q2.pelvis[2] = hz; q2.frame = make(h, solve(a => { const t = trunk(Object.assign(make(h, a), { pelvis: [0, h, hz] })); return v.len(v.sub(t.shoulder_l, hands.l)) - (R.arm + R.fore) * 0.975; }, -60 * D, 80 * D)).frame; const t = trunk(q2), A = [0, heel, feetZ], S = v.mix(t.shoulder_l, t.shoulder_r, 0.5), H = v.mix(t.hipjoint_l, t.hipjoint_r, 0.5), d = v.norm(v.sub(S, A)), x = v.sub(H, A); return v.sub(x, v.mul(d, v.dot(x, d)))[1]; }; const top = solve(line, 0.2, 0.6, 30); hy = mixn(0.11, top, lift); } // face-up plank: hips on the line from heels to shoulders
+        const ang = solve(a => { const T = trunk(make(hy, a)); return v.len(v.sub(T.shoulder_l, hands.l)) - (R.arm + R.fore) * 0.975; }, -60 * D, 80 * D); // shoulders over straight arms
+        const q = make(hy, ang); if (straight) { const hz = feetZ - Math.sqrt(Math.max(0, legL * legL - (hy + 0.005 - heel) ** 2)); q.pelvis[2] = hz; q.frame = make(hy, solve(a => { const t = trunk(Object.assign(make(hy, a), { pelvis: [0, hy, hz] })); return v.len(v.sub(t.shoulder_l, hands.l)) - (R.arm + R.fore) * 0.975; }, -60 * D, 80 * D)).frame; } const T = trunk(q);
         // the hips sit at leg length from the feet: move them forward or back
         if (!straight) { for (const s of 'lr') q['leg_' + s] = { foot: feet(s), pole: [0, 1, 0.3] }; }
         else for (const s of 'lr') q['leg_' + s] = { foot: feet(s), pole: [0, 1, 0] };
@@ -279,7 +300,8 @@
       }
       const fold = (o.fold || 0) * D, q = { frame: M.from([0, 1, -0.25], [0, 0, 1]), pelvis: [0, 0.115, 0], pitch: fold * 0.6, spine: fold * 0.25 + (o.round || 0) * D, chest: fold * 0.15, neck: -fold * 0.2 + 4 * D, head: 0 };
       const T = trunk(q);
-      for (const s of 'lr') { q['leg_' + s] = legFK(T, s, { flex: 90 - 14 - fold * 0.6 / D * 0, knee: o.knees || 0, ankle: -10, abd: 3 }); q['arm_' + s] = armFK(T, s, Object.assign({ flex: 75, abd: 4, elbow: 6, palm: [0, -1, 0] }, o['arm_' + s] || {})); }
+      for (const s of 'lr') { const sg = s === 'l' ? 1 : -1, H = T['hipjoint_' + s], bend = (o.knees || 0) * D, reach = Math.sqrt(R.thigh ** 2 + R.shin ** 2 + 2 * R.thigh * R.shin * Math.cos(bend)) * 0.995, dy = H[1] - 0.075, ankle = [H[0] + sg * 0.02, 0.075, H[2] + Math.sqrt(Math.max(0, reach * reach - dy * dy))];
+        q['leg_' + s] = { foot: { ankle, F: footFrame(v.norm(v.sub(ankle, H)), [0, 1, 0.25]), toes: null }, pole: [0, 1, 0] }; q['arm_' + s] = armFK(T, s, Object.assign({ flex: 75, abd: 4, elbow: 6, palm: [0, -1, 0] }, o['arm_' + s] || {})); }
       q.base = 'sit'; return q;
     },
     /* half kneeling: right knee down, left foot in front. push: hips forward (m) */
@@ -299,7 +321,7 @@
       const q = { frame: M.from([0, -0.3, 1], [0, -1, -0.3]), pelvis: [0, 0, 0], pitch: (o.low || 0) * D, spine: 14 * D, chest: 10 * D, neck: -6 * D, head: -10 * D };
       // hips back over the heels at thigh length from the knees, trunk down onto the thighs
       const place = (ang) => { q.frame = M.from([0, -Math.sin(ang), Math.cos(ang)], [0, -Math.cos(ang), -Math.sin(ang)]); q.pelvis = [0, 0, 0]; const t = trunk(q), h = v.mix(t.hipjoint_l, t.hipjoint_r, 0.5), want = [0, KNEE + sitBack + 0.02, 0.25 - Math.sqrt(Math.max(0.01, R.thigh ** 2 - (sitBack + 0.02) ** 2))]; q.pelvis = v.sub(want, h); };
-      const ang = solve(a => { place(a); const T = trunk(q); return T.head.tail[1] - (o.high ? 0.17 : 0.07); }, 0, 70 * D); place(ang);
+      const ang = solve(a => { place(a); const T = trunk(q); return Math.min(T.head.tail[1], T.head.head[1] + 0.03) - (o.high ? 0.17 : 0.08); }, -50 * D, 70 * D); place(ang);
       const T = trunk(q);
       for (const s of 'lr') {
         const sg = s === 'l' ? 1 : -1, k = knee(s), H = T['hipjoint_' + s];

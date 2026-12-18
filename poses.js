@@ -49,6 +49,49 @@
     'deep-squat': { base: 'stand', a: { foot_l: [0.19, 0.05, 26, 0], foot_r: [-0.19, 0.05, 26, 0], drop: 0.55, lean: 32, arms: 'pray', neck: 12 }, cam: { yaw: 50, up: 8 } },
     'deep-squat#easy': { base: 'stand', a: { foot_l: [0.18, 0.05, 22, 0], foot_r: [-0.18, 0.05, 22, 0], drop: 0.36, lean: 36, arms: 'thighs', neck: 14 }, cam: { yaw: 50, up: 8 } },
     'hip-stretch': { base: 'kneel', a: { push: 0.08, step: 0.04, lean: -4, arch: 4, arms: 'hips' }, arrow: 1, cam: SIDE },
+    /* ---------- on the back ---------- */
+    'bridge': { base: 'supine', a: { lift: 0, leg_l: { foot: [0.13, -0.42] }, leg_r: { foot: [0.13, -0.42] }, arm_l: { floor: 1 }, arm_r: { floor: 1 } }, b: { lift: 0.23 }, cam: FLOOR },
+    'bridge-small': { base: 'supine', a: { lift: 0, leg_l: { foot: [0.13, -0.42] }, leg_r: { foot: [0.13, -0.42] }, arm_l: { floor: 1 }, arm_r: { floor: 1 } }, b: { lift: 0.1 }, cam: FLOOR },
+    'bridge-hold': { base: 'supine', a: { lift: 0.23, leg_l: { foot: [0.13, -0.42] }, leg_r: { foot: [0.13, -0.42] }, arm_l: { floor: 1 }, arm_r: { floor: 1 } }, cam: FLOOR },
+    'bridge-march': { base: 'supine', keep: ['toes_r'], a: { lift: 0.21, leg_l: { foot: [0.13, -0.42], up: 0 }, leg_r: { foot: [0.13, -0.42] }, arm_l: { floor: 1 }, arm_r: { floor: 1 } }, b: { leg_l: { foot: [0.13, -0.42], up: 1 } }, cam: FLOOR },
+    'bridge-one': { base: 'supine', keep: ['toes_l'], a: { lift: 0, leg_l: { foot: [0.12, -0.4] }, leg_r: { flex: 40, knee: 4, ankle: 10 }, arm_l: { floor: 1 }, arm_r: { floor: 1 } }, b: { lift: 0.18 }, cam: FLOOR },
+    'deadbug': { base: 'supine', a: { leg_l: { flex: 90, knee: 90, ankle: 10 }, leg_r: { flex: 90, knee: 90, ankle: 10 }, arm_l: { flex: 90, abd: 6, elbow: 4 }, arm_r: { flex: 90, abd: 6, elbow: 4 } }, b: { leg_r: { flex: 22, knee: 6, ankle: 10 }, arm_l: { flex: 168, abd: 8, elbow: 4 } }, cam: FLOOR },
+    'heel-tap': { base: 'supine', a: { leg_l: { flex: 90, knee: 90, ankle: 10 }, leg_r: { flex: 90, knee: 90, ankle: 10 }, arm_l: { floor: 1 }, arm_r: { floor: 1 } }, b: { leg_l: { flex: 40, knee: 90, ankle: 10 } }, cam: FLOOR },
+    'leg-lower': { base: 'supine', a: { leg_l: { flex: 90, knee: 3, ankle: 15 }, leg_r: { flex: 90, knee: 3, ankle: 15 }, arm_l: { floor: 1 }, arm_r: { floor: 1 } }, b: { leg_l: { flex: 22, knee: 3, ankle: 15 }, leg_r: { flex: 22, knee: 3, ankle: 15 } }, cam: FLOOR },
+    'hollow': { base: 'supine', a: { curl: 0, leg_l: { flex: 0, knee: 3, ankle: 20 }, leg_r: { flex: 0, knee: 3, ankle: 20 }, arm_l: { flex: 170, abd: 6, elbow: 6 }, arm_r: { flex: 170, abd: 6, elbow: 6 } }, b: { curl: 28, leg_l: { flex: 22, knee: 3, ankle: 20 }, leg_r: { flex: 22, knee: 3, ankle: 20 } }, cam: FLOOR },
+    'hollow-tuck': { base: 'supine', a: { curl: 0, leg_l: { flex: 60, knee: 100, ankle: 10 }, leg_r: { flex: 60, knee: 100, ankle: 10 }, arm_l: { flex: 20, abd: 8, elbow: 6 }, arm_r: { flex: 20, abd: 8, elbow: 6 } }, b: { curl: 26, leg_l: { flex: 75, knee: 95, ankle: 10 }, leg_r: { flex: 75, knee: 95, ankle: 10 }, arm_l: { flex: 45, abd: 8, elbow: 6 }, arm_r: { flex: 45, abd: 8, elbow: 6 } }, cam: FLOOR },
+    'knees-chest': { base: 'supine', a: { curl: 6, leg_l: { flex: 118, knee: 120, ankle: 15 }, leg_r: { flex: 118, knee: 120, ankle: 15 }, arm_l: { shin: 1 }, arm_r: { shin: 1 } }, cam: FLOOR },
+    'knees-chest#easy': { base: 'supine', a: { curl: 4, leg_l: { flex: 118, knee: 120, ankle: 15 }, leg_r: { flex: 0, knee: 3, ankle: 20 }, arm_l: { shin: 1 }, arm_r: { floor: 1 } }, cam: FLOOR },
+
+    /* ---------- on the front ---------- */
+    'back-lift': { base: 'prone', a: { chest: 0, legs: 0, nod: -4 }, b: { chest: 16, legs: 12 }, lead: ['chest'], cam: FLOOR },
+    'chest-lift': { base: 'prone', a: { chest: 0, legs: 0, nod: -4 }, b: { chest: 14 }, cam: FLOOR },
+    'angel': { base: 'prone', a: { chest: 10, arm_l: { flex: -14, abd: 165, elbow: 4, palm: [0, -1, 0] }, arm_r: { flex: -14, abd: 165, elbow: 4, palm: [0, -1, 0] } }, b: { arm_l: { flex: -14, abd: 16, elbow: 4 }, arm_r: { flex: -14, abd: 16, elbow: 4 } }, cam: { yaw: 35, up: 42 } },
+    'cobra': { base: 'prone', a: { fore: 1 }, cam: FLOOR },
+    'cobra#easy': { base: 'prone', a: { pillow: 1, nod: -10 }, cam: FLOOR },
+
+    /* ---------- hands and knees ---------- */
+    'birddog': { base: 'quad', a: { arm_r: 0, leg_l: 0, x: 0 }, b: { arm_r: 1, leg_l: 1, x: 0.015 }, lead: ['x'], lag: ['leg_l'], cam: { yaw: 64, up: 14 } },
+    'birddog-leg': { base: 'quad', a: { leg_l: 0, x: 0 }, b: { leg_l: 1, x: 0.02 }, lead: ['x'], cam: { yaw: 64, up: 14 } },
+    'cat-cow': { base: 'quad', a: { cat: 16, nod: -24 }, b: { cat: -12, nod: 8 }, cam: SIDE },
+    'cat-cow#easy': { base: 'quad', a: { cat: 7, nod: -16 }, b: { cat: -5, nod: -2 }, cam: SIDE },
+    'open-side': { base: 'quad', a: { up_l: 0, twist: 0, look: 0 }, b: { up_l: 1, twist: 34, look: 40 }, lag: ['look'], cam: { yaw: 30, up: 14 } },
+    'open-side#easy': { base: 'quad', a: { up_l: 0, twist: 0, look: 0, upElbow: 150 }, b: { up_l: 0.85, twist: 24, look: 24 }, cam: { yaw: 30, up: 14 } },
+    'child': { base: 'fold', a: {}, cam: SIDE },
+    'child#easy': { base: 'fold', a: { high: 1 }, cam: SIDE },
+
+    /* ---------- on the side ---------- */
+    'side-leg': { base: 'side', a: { top: 0 }, b: { top: 38 }, cam: { yaw: -70, up: 20 } },
+    'side-leg-small': { base: 'side', a: { top: 0 }, b: { top: 18 }, cam: { yaw: -70, up: 20 } },
+    'side-plank': { base: 'side', a: { plank: 1, lift: 0 }, b: { lift: 1 }, cam: { yaw: -70, up: 12 } },
+    'side-plank-knee': { base: 'side', a: { plank: 1, knees: 1, lift: 0 }, b: { lift: 1 }, cam: { yaw: -70, up: 12 } },
+    'side-plank-leg': { base: 'side', a: { plank: 1, lift: 1, top: 0 }, b: { top: 22 }, cam: { yaw: -70, up: 12 } },
+
+    /* ---------- sitting ---------- */
+    'table-hold': { base: 'sit', a: { table: 0 }, b: { table: 1 }, cam: SIDE },
+    'rev-plank': { base: 'sit', a: { table: 0, straight: 1 }, b: { table: 1 }, cam: SIDE },
+    'ham-stretch': { base: 'sit', a: { fold: 42, round: 6, arm_l: { flex: 85, abd: 6, elbow: 6 }, arm_r: { flex: 85, abd: 6, elbow: 6 } }, cam: SIDE },
+    'ham-stretch#easy': { base: 'sit', a: { fold: 22, knees: 30, arm_l: { flex: 55, abd: 6, elbow: 30 }, arm_r: { flex: 55, abd: 6, elbow: 30 } }, cam: SIDE },
     'hip-stretch#easy': { base: 'kneel', a: { push: 0.03, step: -0.06, lean: 0, arch: 2, arms: 'hips' }, cam: SIDE }
   };
 
