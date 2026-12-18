@@ -2,7 +2,7 @@
    muscles = what the exercise trains hard (used for recovery checks); also = what helps.
    level   = rough difficulty, 1 (gentle) to 6 (hard). It is a planning number, not a measurement.
    cue     = names of the three parts of one repetition, matching tempo [first, hold, last].
-   sides 2 = all reps or seconds on one side, then the other. alt = switch side every rep.
+   sides 2 = all reps or seconds on one side, then the other. alt = switch side every rep. half = the same time, but change side halfway.
    easier  = id of an easier exercise, or {name, how} for a gentler way to do the same move. */
 (function (root) {
   const DU = ['Down', 'Hold', 'Up'], UD = ['Up', 'Hold', 'Down'], OUT = ['Reach', 'Hold', 'Return'];
@@ -128,7 +128,7 @@
       how: 'Sit with your legs straight. Lean forward from your hips until you feel a light stretch. Do not bounce.' },
     'cobra': { name: 'Lying chest raise stretch', type: 'stretch', level: 1, muscles: [], also: ['abs'], pace: 'Breathe slowly', easier: { name: 'Lie flat and breathe', how: 'Rest your head on your hands and breathe slowly.' },
       how: 'Lie on your front and rest on your forearms. Lift your chest and relax your bottom.' },
-    'knees-chest': { name: 'Knees to chest', type: 'stretch', level: 1, muscles: [], also: ['back', 'glutes'], pace: 'Breathe slowly', easier: { name: 'One knee to chest', how: 'Hug one knee at a time. Change halfway.' },
+    'knees-chest': { name: 'Knees to chest', type: 'stretch', level: 1, muscles: [], also: ['back', 'glutes'], pace: 'Breathe slowly', easier: { name: 'One knee to chest', how: 'Hug one knee at a time. Change halfway.', half: true },
       how: 'Lie on your back. Pull both knees gently towards your chest.' },
     'deep-squat': { name: 'Low squat rest', type: 'stretch', level: 1.2, muscles: [], also: ['quads', 'glutes'], pace: 'Breathe slowly', easier: { name: 'Higher squat rest', how: 'Go only as low as is comfortable and put your hands on your thighs.' },
       how: 'Feet a bit wider than your shoulders. Sit down low with heels on the floor and chest up.' },

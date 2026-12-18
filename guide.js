@@ -76,7 +76,9 @@
           }
           if (!full) count(end);
         } else {
-          if (full) { if (one >= 30) say(s + one / 2, 'Halfway.', 1); if (one >= 16) say(end - 10, 'Ten seconds.', 1); }
+          if (e.half) { if (full) say(s + one / 2, 'Change side.', 3); else beep(s + one / 2, 'side'); buzz(s + one / 2, [100, 60, 100]); } // the same time, the other knee from halfway
+          else if (full && one >= 30) say(s + one / 2, 'Halfway.', 1);
+          if (full && one >= 16) say(end - 10, 'Ten seconds.', 1);
           if (one >= 6 || !full) count(end);
         }
         if (side < e.sides - 1) { // five seconds to change side

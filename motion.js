@@ -30,12 +30,13 @@
     if (ph.change) return { p: 0, side: ph.x < 0.5 ? 0 : 1, fade: ph.x < 0.5 ? 1 - ph.x / 0.5 : Math.min(1, (ph.x - 0.5) / 0.5), label: 'Change side' };
     if (st.reps) return { p: ph.k === 1 ? 1 : ph.k ? 1 - ease(ph.x / st.tempo[2]) : ease(ph.x / st.tempo[0]), side, rep: ph.rep, label: e.cue[ph.k] };
     if (e.type === 'move') return moving(st.id, ph.t, st.sec);
+    if (e.half) { const h = ph.one / 2, dt = ph.t - h; return { p: 0, side: dt >= 0 ? 1 : 0, fade: Math.min(1, Math.abs(dt) / 0.5), breath: breath(ph.t), label: Math.abs(dt) < 1.5 ? 'Change side' : 'Hold' }; } // one knee, then the other
     return { p: d.b ? ease(ph.t / 1.6) : 0, side, breath: breath(ph.t), label: d.b && ph.t < 1.6 ? d.cap.b : 'Hold' };
   }
   // rest, how-to: a calm loop. Exercises with two sides show one side, fade, then the other
   function loop(id, t) {
     const e = P.look(id), d = F.get(id); if (e.type === 'move') return moving(id, t);
-    const len = d.b ? (e.type === 'hold' ? 8.5 : 5) : 6, turn = e.sides === 2 ? (d.b ? 2 : 1) * len : 0, n = turn ? Math.floor(t / turn) : 0, u = turn ? t - n * turn : t, rep = Math.floor(u / len), x = u - rep * len, s = { side: n % 2, rep, p: 0, label: 'Hold', breath: 0 };
+    const len = d.b ? (e.type === 'hold' ? 8.5 : 5) : 6, turn = e.sides === 2 || e.half ? (d.b ? 2 : 1) * len : 0, n = turn ? Math.floor(t / turn) : 0, u = turn ? t - n * turn : t, rep = Math.floor(u / len), x = u - rep * len, s = { side: n % 2, rep, p: 0, label: 'Hold', breath: 0 };
     if (turn) { s.fade = Math.min(1, (turn - u) / 0.4, n ? u / 0.4 : 1); s.which = n % 2 ? 'Other side' : 'One side'; }
     if (!d.b) return Object.assign(s, { breath: breath(t) });
     const a = 0.7, b = a + 1.6, c = len - 2.1, f = len - 0.5, cue = e.cue || [d.cap.b, 'Hold', 'Down'];

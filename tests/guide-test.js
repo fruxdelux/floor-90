@@ -33,7 +33,7 @@ for (const ses of sessions) {
     for (let side = 0; side < e.sides; side++) {
       const s = t + side * (one + P.SWITCH), end = s + one;
       if (st.reps) { const [a, b, c] = st.tempo, L = a + b + c; for (let r = 0; r < st.reps; r++) assert(at(G.number(r + 1), s + r * L + a + b), `${name} ${st.id}: rep ${r + 1} not counted on the last phase`); if (st.reps > 2) assert(at('Last one.', s + (st.reps - 1) * L), `${name} ${st.id}: no "Last one"`); }
-      else { if (one >= 30) assert(at('Halfway.', s + one / 2), name + ' halfway'); if (one >= 16) assert(at('Ten seconds.', end - 10), name + ' ten seconds'); if (one >= 6) [3, 2, 1].forEach(n => assert(at(G.number(n), end - n), `${name} ${st.id}: countdown ${n}`)); }
+      else { if (e.half) assert(at('Change side.', s + one / 2), name + ' change knee halfway'); else if (one >= 30) assert(at('Halfway.', s + one / 2), name + ' halfway'); if (one >= 16) assert(at('Ten seconds.', end - 10), name + ' ten seconds'); if (one >= 6) [3, 2, 1].forEach(n => assert(at(G.number(n), end - n), `${name} ${st.id}: countdown ${n}`)); }
       if (side === 0 && e.sides === 2) { assert(at('Change side.', end), name + ' change side'); [3, 2, 1].forEach(n => assert(at(G.number(n), end + P.SWITCH - n))); assert(at('Go!', end + P.SWITCH)); }
     }
     t += st.work;
@@ -56,6 +56,10 @@ ok('after Resume: the right words from that second on, the next exercise again w
   assert.equal(w.filter(x => x === 'Go!').length, n); assert.equal(w.filter(x => x === 'Stop. Rest.').length, n - 1); assert.equal(w[w.length - 1], 'Stop. Well done.');
   s.filter(e => e.say === 'Go!').forEach(e => assert(s.some(b => b.beep === 'go' && near(b.t + 0.3, e.t)))); assert(timeline(ses, 'off').out.every(e => !e.say)); assert(timeline(ses, 'off').out.filter(e => e.beep === 'tick').length >= 3 * n);
   ok('short: "Go" 0.3 s after its beep, "Stop. Rest." and "Stop. Well done." as in version 4; off: beeps only'); }
+{ const M = require('../motion.js'), st = P.buildSession(4, 'pm', { 'knees-chest': 'knees-chest#easy' }).steps.find(s => s.id === 'knees-chest#easy'), h = st.work / 2, f = t => M.work(st, t);
+  assert(st && f(h - 2).side === 0 && f(h + 2).side === 1 && f(h - 0.1).fade < 0.3 && f(h + 0.1).fade < 0.3 && f(h - 1).fade === 1 && f(h).label === 'Change side');
+  const ev = G.plan({ mode: 'full', work: true, st, from: 0, next: null, enough: true }).filter(e => e.say); assert(ev.some(e => e.say === 'Change side.' && near(e.at, h)) && !ev.some(e => e.say === 'Halfway.'));
+  ok('one knee to chest: the other knee from halfway, with the fade and "Change side"', `${st.work} s, change at ${h} s`); }
 const longest = Object.entries(CL.list).sort((a, b) => b[1][2] - a[1][2])[0], num = Math.max(...Array.from({ length: 20 }, (_, i) => CL.list[G.number(i + 1)][2]));
 assert(num < 0.95, 'a number is too long for a 1-second phase'); ok('every number is shorter than the fastest phase (1 s)', `longest number ${num} s, longest clip "${longest[0]}" ${longest[1][2]} s`);
 assert(G.phrases().every(p => CL.list[p])); ok(`all ${G.phrases().length} sentences have a clip`);

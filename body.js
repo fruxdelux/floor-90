@@ -319,7 +319,7 @@
     },
     /* kneeling and folded forward (rest position): sitting back on the heels, arms forward */
     fold(o) {
-      const sitBack = o.high ? 0.2 : 0.08, knee = (s) => [s === 'l' ? 0.11 : -0.11, KNEE, 0.25];
+      const sitBack = o.high ? 0.36 : 0.08, knee = (s) => [s === 'l' ? 0.11 : -0.11, KNEE, 0.25];
       const q = { frame: M.from([0, -0.3, 1], [0, -1, -0.3]), pelvis: [0, 0, 0], pitch: (o.low || 0) * D, spine: 14 * D, chest: 10 * D, neck: -6 * D, head: -10 * D };
       // hips back over the heels at thigh length from the knees, trunk down onto the thighs
       const place = (ang) => { q.frame = M.from([0, -Math.sin(ang), Math.cos(ang)], [0, -Math.cos(ang), -Math.sin(ang)]); q.pelvis = [0, 0, 0]; const t = trunk(q), h = v.mix(t.hipjoint_l, t.hipjoint_r, 0.5), want = [0, KNEE + sitBack + 0.02, 0.25 - Math.sqrt(Math.max(0.01, R.thigh ** 2 - (sitBack + 0.02) ** 2))]; q.pelvis = v.sub(want, h); };
