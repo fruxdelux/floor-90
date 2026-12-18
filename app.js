@@ -279,7 +279,7 @@
     if (play.over) { Object.assign(S, JSON.parse(u.before)); play.over = false; keepAwake(true); }
     if (!u.had) play.did.delete(u.i); play.paused = false;
     const st = play.ses.steps[u.i], q = MOTION.phase(st, Math.min(u.t, st.work - 1)), t = q.change ? q.one + P.SWITCH : st.reps ? (q.side ? q.one + P.SWITCH : 0) + q.rep * q.len : Math.min(u.t, st.work - 1);
-    play.work = false; go(u.i, true, null, null, t); paint();
+    play.work = false; go(u.i, true, null, null, t + 0.05); paint(); // just inside the repetition, so the counter shows it at once
   }
   function clock() { // for the figure: smooth time within the part; stands still when the clock is held
     if (!play) return { t: 0 }; const st = part(), t = Math.min(elapsed(), length());
