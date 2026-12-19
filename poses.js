@@ -92,6 +92,7 @@
     'rev-plank': { base: 'sit', a: { table: 0, straight: 1 }, b: { table: 1 }, cam: SIDE },
     'ham-stretch': { base: 'sit', a: { fold: 42, round: 6, arm_l: { flex: 85, abd: 6, elbow: 6 }, arm_r: { flex: 85, abd: 6, elbow: 6 } }, cam: SIDE },
     'ham-stretch#easy': { base: 'sit', a: { fold: 22, knees: 30, thighs: 1 }, cam: SIDE },
+    'intro-stand': { base: 'stand', a: { foot_l: [0.14, 0.05, 12, 0], foot_r: [-0.14, 0.05, 12, 0], arms: 'pump', pump: 0 }, b: { pump: 1 }, lag: ['pump'], cam: { yaw: 0, up: 4 } },
     'hip-stretch#easy': { base: 'kneel', a: { push: 0.03, step: -0.06, lean: 0, arch: 2, arms: 'hips' }, cam: SIDE }
   };
 
@@ -134,5 +135,27 @@
     const fov = 26 * D, t = Math.tan(fov / 2), dist = Math.max(hh / t, hw / (t * aspect)) + dz;
     return camCache[key] = { eye: v.add(at, v.mul(e, dist)), at, fov, floor: [at[0], 0, at[2]], wall: d.wall };
   }
-  root.POSES = { X, pose, camera, has, get, mirror, ids: () => BASE_IDS };
+  /* ---------- the slow walk round him: the same exercise seen from every side (360 degrees) ----------
+     orbit(id, aspect, degrees) starts at the usual angle of the exercise and goes round; the distance is fitted for every angle (36 steps), so he is never cut off and the picture breathes in and out a little. */
+  const orbitCache = {}, ORB = 36;
+  function orbit(id, aspect = 1, deg = 0) {
+    const d = get(id), c = Object.assign({}, SIDE, d.cam), key = id + '|' + aspect.toFixed(2); let o = orbitCache[key];
+    if (!o) {
+      const pts = []; for (const side of [0, 1]) for (let i = 0; i <= 8; i++) { const T = pose(id, i / 8, { side }); for (const k of R.names) pts.push(T[k].head, T[k].tail); }
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const p of pts) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
+      const at = v.mix(lo, hi, 0.5), fov = 26 * D, t = Math.tan(fov / 2), m = 0.16, up = c.up * D, dist = [];
+      for (let k = 0; k < ORB; k++) {
+        const yaw = (c.yaw + k * 360 / ORB) * D, e = [-Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)], x = v.norm(v.cross([0, 1, 0], e)), y = v.cross(e, x); let hw = 0, hh = 0, dz = 0;
+        for (const p of pts) { const r = v.sub(p, at); hw = Math.max(hw, Math.abs(v.dot(r, x)) + m); hh = Math.max(hh, Math.abs(v.dot(r, y)) + m); dz = Math.max(dz, v.dot(r, e) + m); }
+        dist.push(Math.max(hh / t, hw / (t * aspect)) + dz);
+      }
+      let sm = dist.map((_, k) => Math.max(...[-2, -1, 0, 1, 2].map(j => dist[(k + j + ORB) % ORB]))); // never nearer than needed (widened by 2 steps), then a gentle curve: no jumps
+      for (let pass = 0; pass < 2; pass++) sm = sm.map((_, k) => (sm[(k + ORB - 1) % ORB] + 2 * sm[k] + sm[(k + 1) % ORB]) / 4);
+      o = orbitCache[key] = { at, fov, dist: sm, c, up };
+    }
+    const u = (((deg % 360) + 360) % 360) / 360 * ORB, i0 = Math.floor(u) % ORB, f = u - Math.floor(u), dist = o.dist[i0] * (1 - f) + o.dist[(i0 + 1) % ORB] * f, yaw = (o.c.yaw + deg) * D;
+    const e = [-Math.sin(yaw) * Math.cos(o.up), Math.sin(o.up), Math.cos(yaw) * Math.cos(o.up)];
+    return { eye: v.add(o.at, v.mul(e, dist)), at: o.at, fov: o.fov, floor: [o.at[0], 0, o.at[2]], wall: d.wall };
+  }
+  root.POSES = { X, pose, camera, orbit, has, get, mirror, ids: () => BASE_IDS };
 })(typeof self !== 'undefined' ? self : globalThis);

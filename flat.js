@@ -2,8 +2,8 @@
    Muscle shapes for each limb, soft shading, the far side darker. FLAT.create(canvas) -> { view(cam), draw(T) } like MAN. */
 (function (root) {
   const V = () => root.BODY_CORE.v;
-  const SKIN = ['#f3c3a0', '#d99b78', '#b97b5b'], FAR = ['#c99a7d', '#a97a60', '#8a5f48'], SHIRT = ['#ffffff', '#dfe3df', '#b9c0bc'], SHIRTF = ['#c9cfcb', '#a9b1ad', '#8d9692'];
-  const SHORTS = ['#5a9be6', '#3c78c4', '#2a5a9a'], SHORTSF = ['#3f73b3', '#2d5c98', '#21477a'], SHOE = ['#ff9a6b', '#f0784a', '#c85a32'], SHOEF = ['#d77a52', '#b95f3c', '#984a2c'], HAIR = '#4a2f1d', OUT = '#0b1f1c';
+  const SKIN = ['#f3c3a0', '#d99b78', '#b97b5b'], FAR = ['#c99a7d', '#a97a60', '#8a5f48'], SHIRT = SKIN, SHIRTF = FAR; // version 6: the one character has a bare chest
+  const SHORTS = ['#ffd23f', '#f2b705', '#c98f00'], SHORTSF = ['#d9a900', '#b98a00', '#8f6a00'], SHOE = SKIN, SHOEF = FAR, HAIR = '#4f3b30', BEARD = '#33241c', GREY = '#bdb8b3', OUT = '#0b1f1c';
   // half-thickness of each part seen from the side, front and back of the bone, along its length (metres)
   const PROFILE = {
     thigh: { f: [[0, 0.07], [0.15, 0.072], [0.55, 0.068], [0.8, 0.058], [1, 0.048]], b: [[0, 0.075], [0.25, 0.068], [0.6, 0.058], [0.9, 0.048], [1, 0.046]] },
@@ -57,8 +57,11 @@
       const at = (u, w) => P(Hd.at(Lh * u, w)); // u up the head, w towards the face
       const face = [at(0.02, -0.06), at(0.02, 0.0), at(0.0, 0.05), at(0.08, 0.075), at(0.2, 0.082), at(0.3, 0.083), at(0.36, 0.1), at(0.41, 0.097), at(0.5, 0.088), at(0.62, 0.09), at(0.8, 0.075), at(0.95, 0.03), at(1.0, -0.03), at(0.9, -0.09), at(0.6, -0.105), at(0.3, -0.09)];
       blob(face, SKIN, T.head.head, T.head.tail);
+      const beard = [at(0.46, -0.045), at(0.41, 0.05), at(0.33, 0.086), at(0.285, 0.092), at(0.2, 0.086), at(0.08, 0.076), at(0.02, 0.0), at(0.05, -0.055), at(0.3, -0.085)]; // short full beard
+      c.beginPath(); beard.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = BEARD; c.fill();
       const hair = [at(0.58, 0.093), at(0.78, 0.085), at(0.97, 0.035), at(1.04, -0.03), at(0.92, -0.1), at(0.62, -0.115), at(0.4, -0.098), at(0.42, -0.06), at(0.62, -0.03), at(0.7, 0.04)];
       c.beginPath(); hair.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = HAIR; c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.4; c.stroke();
+      const grey = [at(0.5, -0.105), at(0.57, -0.1), at(0.6, -0.04), at(0.53, -0.045)]; c.beginPath(); grey.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = GREY; c.fill(); // grey above the ear
       const ear = at(0.48, -0.02), eye = at(0.55, 0.07), brow = [at(0.61, 0.058), at(0.62, 0.085)], mouth = [at(0.22, 0.07), at(0.24, 0.083)];
       c.beginPath(); c.ellipse(ear[0], ear[1], 0.016 * S, 0.026 * S, 0, 0, 7); c.fillStyle = SKIN[1]; c.fill(); c.stroke();
       c.beginPath(); c.ellipse(eye[0], eye[1], 0.006 * S, 0.006 * S, 0, 0, 7); c.fillStyle = '#2b1a12'; c.fill();
@@ -74,7 +77,7 @@
       const k = n => T[n + '_' + s];
       const wider = (p, d) => ({ f: p.f.map(([t, w]) => [t, w + d]), b: p.b.map(([t, w]) => [t, w + d]) });
       return { leg: () => { shoe(k('foot'), k('toes'), near ? SHOE : SHOEF); chain([k('thigh'), k('shin')], [PROFILE.thigh, PROFILE.shin], near ? SKIN : FAR, [[0.4, 1], [0, 1]]); chain([k('thigh')], [wider(PROFILE.thigh, 0.008)], near ? SHORTS : SHORTSF, [[0, 0.6]]); },
-        arm: () => { hand(k('hand'), near ? SKIN : FAR); chain([k('arm'), k('fore')], [PROFILE.arm, PROFILE.fore], near ? SKIN : FAR, [[0.3, 1], [0, 1]]); chain([k('arm')], [wider(PROFILE.arm, 0.008)], near ? SHIRT : SHIRTF, [[0, 0.46]]); } };
+        arm: () => { hand(k('hand'), near ? SKIN : FAR); chain([k('arm'), k('fore')], [PROFILE.arm, PROFILE.fore], near ? SKIN : FAR, [[0.3, 1], [0, 1]]); } };
     }
     function draw(T) {
       if (!cam) return false; size(); c.fillStyle = '#17302d'; c.fillRect(0, 0, Wd, Ht);

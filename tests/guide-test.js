@@ -63,3 +63,19 @@ ok('after Resume: the right words from that second on, the next exercise again w
 const longest = Object.entries(CL.list).sort((a, b) => b[1][2] - a[1][2])[0], num = Math.max(...Array.from({ length: 20 }, (_, i) => CL.list[G.number(i + 1)][2]));
 assert(num < 0.95, 'a number is too long for a 1-second phase'); ok('every number is shorter than the fastest phase (1 s)', `longest number ${num} s, longest clip "${longest[0]}" ${longest[1][2]} s`);
 assert(G.phrases().every(p => CL.list[p])); ok(`all ${G.phrases().length} sentences have a clip`);
+// v6: the opening line (first rest of a workout) and the closing line (after "Workout finished. Well done."), on time and never on top of another word
+{ const clear = ev => { const s = ev.filter(e => e.say).sort((a, b) => a.at - b.at); for (let i = 1; i < s.length; i++) assert(s[i].at >= s[i - 1].at + s[i - 1].dur + ROOM - 1e-6, `"${s[i].say}" on top of "${s[i - 1].say}"`); return s; };
+  let n = 0;
+  for (const slot of ['am', 'pm']) for (const d of [1, 2, 30, 63, 90]) {
+    const ses = P.buildSession(d, slot), L = G.LINES[slot], st = ses.steps[0];
+    for (const mode of ['full', 'short']) {
+      const open = clear(G.plan({ mode, sound: true, work: false, st, from: 0, led: false, first: true, open: L.open })); assert.equal(open[0].say, L.open); assert(open[0].at >= 0.29 && open[0].at <= 0.35);
+      if (mode === 'full' && st.prep >= 8) assert(open.some(e => e.say.startsWith('Next: ')), 'with 8 s to spare the first exercise is still announced after the opening line (with 6 s the opening line wins)');
+      const last = ses.steps[ses.steps.length - 1], end = clear(G.plan({ mode, sound: true, work: true, st: last, from: last.work, next: null, enough: true, close: L.close })).filter(e => e.at >= last.work - 1e-6).map(e => e.say);
+      assert.deepEqual(end, mode === 'full' ? ['Stop.', G.FINAL, L.close] : ['Stop. Well done.', L.close]); n++;
+    }
+    const none = G.plan({ mode: 'off', sound: true, work: false, st, from: 0, led: false, first: true, open: L.open }); assert(!none.some(e => e.say), 'voice off: no words');
+    const less = G.plan({ mode: 'full', sound: true, work: true, st: ses.steps[ses.steps.length - 1], from: ses.steps[ses.steps.length - 1].work, next: null, enough: false, close: L.close }).filter(e => e.say).map(e => e.say); assert(!less.includes(L.close), 'no closing line when the session does not count as done');
+    const noline = G.plan({ mode: 'full', sound: true, work: false, st, from: 0, led: false, first: true }).filter(e => e.say); assert(!noline.some(e => e.say === L.open), 'no opening line unless asked (a clip may say it)');
+  }
+  ok('opening and closing lines: first rest and after "Workout finished", full and short voice, nothing overlaps, silent when voice is off or the session does not count', `${n} checks`); }

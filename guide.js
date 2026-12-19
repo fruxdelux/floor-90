@@ -31,12 +31,14 @@
   const round = st => `Round ${words(st.set)} of ${words(st.of)}.`;
   const FIXED = ['Go!', 'Stop.', 'Stop. Rest.', 'Stop. Well done.', 'Workout finished. Well done.', 'Halfway.', 'Ten seconds.', 'Last one.', 'Change side.'];
   const FINAL = 'Workout finished. Well done.';
+  // v6: the line at the start of a workout (during the first rest, before the first exercise is announced) and the line after "Workout finished. Well done.". The app leaves them out when a bathroom clip says the same thing.
+  const LINES = { am: { open: "Let's crack the morning.", close: "Let's start the day rocking!" }, pm: { open: "Let's rock the evening.", close: 'We will grow stronger in the night.' } };
 
   const GAP = 0.12, ROOM = 0.06; // seconds between two sentences, and the least silence between any two words
   const len = t => { const c = CLIPS().list[t]; return c ? c[2] : 0; };
 
   function tail(o) { // what is said the moment an exercise ends. Before a short rest only "Stop.", so the next exercise can still be announced
-    if (!o.next) return o.enough === false ? ['Stop.'] : ['Stop.', FINAL];
+    if (!o.next) return o.enough === false ? ['Stop.'] : o.close ? ['Stop.', FINAL, o.close] : ['Stop.', FINAL];
     return o.next.prep < 10 ? ['Stop.'] : ['Stop. Rest.'];
   }
   /* o: mode 'full' | 'short' | 'off'; sound (beeps); work; st = the step (during a rest: the one that comes);
@@ -51,11 +53,12 @@
     const stop = (at, list) => { // returns when the words are over
       if (full) { let t = at; list.forEach((w, i) => { say(t, w, 3); t += len(w) + (i < list.length - 1 ? 0.35 : 0); }); buzz(at, list.includes(FINAL) ? [200, 100, 200, 100, 400] : [120, 80, 120]); return t; }
       const end = !o.work ? false : !o.next; beep(at, end ? 'end' : 'rest'); buzz(at, end ? [200, 100, 200, 100, 400] : [120, 80, 120]);
-      if (o.mode === 'short') say(at + (o.sound ? (end ? 0.65 : 0.45) : 0), end ? (list.includes(FINAL) ? 'Stop. Well done.' : 'Stop.') : 'Stop. Rest.', 3); return at;
+      if (o.mode === 'short') { const w = at + (o.sound ? (end ? 0.65 : 0.45) : 0); say(w, end ? (list.includes(FINAL) ? 'Stop. Well done.' : 'Stop.') : 'Stop. Rest.', 3); if (end && o.close && list.includes(FINAL)) say(w + len('Stop. Well done.') + 0.35, o.close, 3); } return at;
     };
     if (!work) {
       const lead = tail({ next: st }); let t = from;
       if (o.lead === 'stop') t = stop(from, lead); else if (o.led) t = Math.max(from, full ? len(lead[0]) : 0);
+      if (o.open && o.mode !== 'off' && from < 0.3) { say(0.3, o.open, 3); if (full) t = Math.max(t, 0.3 + len(o.open) + GAP + 0.1); } // the opening line of the workout
       if (full) {
         const end = T - 3 - GAP, ids = [[nextName(st.id), 1.5], [amount(st), 1]]; t += o.led || o.lead ? GAP + 0.08 : 0.15;
         if (st.of > 1 && (!o.prev || o.prev.set !== st.set || o.prev.section !== st.section)) ids.push([round(st), 1]);
@@ -94,15 +97,15 @@
     return said.concat(beeps).sort((a, b) => a.at - b.at);
   }
   function phrases() { // every sentence the plan can ever need, for tools/make-voice.py
-    const all = new Set(FIXED); for (let i = 1; i <= 20; i++) all.add(number(i));
+    const all = new Set(FIXED); for (const s of Object.values(LINES)) { all.add(s.open); all.add(s.close); } for (let i = 1; i <= 20; i++) all.add(number(i));
     for (let d = 1; d <= P.DAYS; d++) for (const slot of ['am', 'pm']) {
       const base = P.buildSession(d, slot);
       for (const st of base.steps) for (const id of P.chain(st.planned)) { const s = P.buildSession(d, slot, { [st.planned]: id }).steps.find(x => x.planned === st.planned && x.set === st.set); all.add(nextName(id)); all.add(amount(s)); all.add(position(id)); if (s.of > 1) all.add(round(s)); }
     }
     return [...all];
   }
-  const needs = ses => [...new Set(FIXED.concat(ses.steps.flatMap(s => [nextName(s.id), amount(s), position(s.id), round(s), ...Array.from({ length: s.reps || 0 }, (_, i) => number(i + 1))]), [1, 2, 3].map(number)))].filter(t => CLIPS().list[t]);
-  const api = { plan, phrases, needs, len, nextName, amount, number, position, round, FINAL };
+  const needs = ses => [...new Set(FIXED.concat(Object.values(LINES).flatMap(s => [s.open, s.close]), ses.steps.flatMap(s => [nextName(s.id), amount(s), position(s.id), round(s), ...Array.from({ length: s.reps || 0 }, (_, i) => number(i + 1))]), [1, 2, 3].map(number)))].filter(t => CLIPS().list[t]);
+  const api = { plan, phrases, needs, len, nextName, amount, number, position, round, FINAL, LINES };
   if (typeof module !== 'undefined') module.exports = api;
   root.GUIDE = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -1,0 +1,48 @@
+/* Slots for the files that are made outside the app: four short bathroom clips and a few sounds.
+   A slot with no file is simply skipped: nothing is shown, nothing waits, nothing breaks. Put the file in place and it is used (and kept for offline use after the next version change).
+   Clips (video, mp4 H.264 + AAC, portrait 9:16, about 720x1280):  clips/am-start.mp4  clips/pm-start.mp4  clips/am-end.mp4  clips/pm-end.mp4
+   If the voice and sound come as separate audio, they go next to the clip:  audio/clip-am-start.m4a  (played with the picture; the clip is then muted)
+   Sounds for the app-open scene:  audio/intro.m4a (at the start)  audio/intro-pump.m4a (at the pump, 2 s in).   See media/README.md. */
+(function (root) {
+  const doc = root.document;
+  const CLIPS = {
+    'am-start': { src: 'clips/am-start.mp4', say: 'Let’s crack the morning.', when: 'morning workout opened' },
+    'pm-start': { src: 'clips/pm-start.mp4', say: 'Let’s rock the evening.', when: 'evening workout opened' },
+    'am-end': { src: 'clips/am-end.mp4', say: 'Let’s start the day rocking!', when: 'morning workout finished' },
+    'pm-end': { src: 'clips/pm-end.mp4', say: 'We will grow stronger in the night.', when: 'evening workout finished' }
+  };
+  const SOUNDS = { intro: 'audio/intro.m4a', 'intro-pump': 'audio/intro-pump.m4a' }; // where each sound lives when it exists
+  // media/slots.json says which files have been delivered: { "clips": ["am-start", ...], "audio": ["intro", "clip-am-start", ...] }. Nothing is requested that is not listed, so a missing file costs nothing and shows no error.
+  let have = { clips: [], audio: [] }, enabled = () => true, soundOn = () => true, now = null;
+  const slots = typeof fetch === 'function' ? fetch('media/slots.json').then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.clips) && Array.isArray(j.audio)) have = { clips: j.clips.filter(x => CLIPS[x]), audio: j.audio.filter(x => /^[a-z-]+$/.test(x)) }; }).catch(() => {}) : Promise.resolve();
+  const audioSrc = n => SOUNDS[n] || (n.startsWith('clip-') && CLIPS[n.slice(5)] ? `audio/${n}.m4a` : '');
+  /* a sound from the sound slots; silent when there is no file, when sound is off, or when the phone does not allow sound without a tap */
+  function sound(name) {
+    let a = null, stopped = false; const h = { stop() { stopped = true; try { a && a.pause(); } catch (e) { /* */ } } };
+    slots.then(() => { const src = audioSrc(name); if (stopped || !src || !have.audio.includes(name) || !soundOn() || typeof Audio !== 'function') return; try { a = new Audio(src); a.volume = 0.9; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } });
+    return h;
+  }
+  /* clip(name, cb): shows the clip over whatever is on screen, once it is ready. The app behind does not wait. cb runs when it ends or is skipped; it does not run when there is no clip. */
+  function clip(name, cb) {
+    const c = CLIPS[name]; if (!c || !enabled() || now || !doc || typeof doc.createElement !== 'function') return false;
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (!have.clips.includes(name)) return false; // no file delivered for this slot: nothing happens
+    const v = doc.createElement('video'); v.className = 'clipvideo'; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = c.src;
+    const a = typeof Audio === 'function' && have.audio.includes('clip-' + name) ? new Audio(`audio/clip-${name}.m4a`) : null; let audioOk = false, shown = false, over = false; const el = doc.createElement('div');
+    el.className = 'clip'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', c.say);
+    const stop = ended => { if (over) return; over = true; clearTimeout(timer); try { v.pause(); a && a.pause(); } catch (e) { /* */ } v.removeAttribute('src'); try { v.load(); } catch (e) { /* */ } el.remove(); now = null; doc.removeEventListener('keydown', key); if (shown && cb) cb(ended); };
+    const key = e => { if (e.key === 'Escape') stop(false); };
+    const show = () => {
+      if (over || shown) return; shown = true; el.append(v); el.insertAdjacentHTML('beforeend', `<p class="say" aria-live="polite">${c.say}</p><button class="skip" type="button">Skip</button>`);
+      el.addEventListener('click', () => stop(false)); doc.addEventListener('keydown', key); doc.body.append(el); el.querySelector('.skip').focus({ preventScroll: true });
+      v.muted = audioOk; const p = v.play(); if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => stop(false)); }); if (audioOk) { a.currentTime = 0; a.play().catch(() => {}); }
+    };
+    const timer = setTimeout(() => stop(false), 4000); // not ready in 4 s: forget it
+    v.addEventListener('error', () => { over || stop(false); }); v.addEventListener('ended', () => stop(true)); v.addEventListener('canplay', show, { once: true });
+    if (a) { a.preload = 'auto'; a.addEventListener('canplaythrough', () => { audioOk = true; }, { once: true }); a.addEventListener('error', () => { audioOk = false; }); }
+    now = { name, stop };
+    return true;
+  }
+  root.MEDIA = { CLIPS, SOUNDS, slots, has: n => !!CLIPS[n] && enabled() && have.clips.includes(n) && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), /* a clip will play for this slot */ get have() { return have; }, clip, sound, say: n => (CLIPS[n] || {}).say || '', stop: () => now && now.stop(false), get playing() { return !!now; }, configure(o) { if (o.enabled) enabled = o.enabled; if (o.sound) soundOn = o.sound; } };
+  if (typeof module !== 'undefined') module.exports = root.MEDIA;
+})(typeof self !== 'undefined' ? self : globalThis);

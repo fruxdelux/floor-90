@@ -21,7 +21,7 @@ for (let d = 1; d <= 5; d++) for (const t of ['am', 'pm']) { const date = `2026-
 
   { // saved progress of the previous version
     const p = await open({ time: '2026-12-16T07:00:00', saved: OLD }); await p.waitForSelector('text=Day 6 of 90'); await p.click('text=More'); await p.waitForSelector('text=Music: on');
-    await tap(p, 'Vibration: on'); assert.deepEqual(await state(p), { ...OLD, vibrate: false, music: true, vol: 2, track: 1, voice: 'full' }); await tap(p, 'Vibration: off');
+    await tap(p, 'Vibration: on'); assert.deepEqual(await state(p), { ...OLD, vibrate: false, music: true, vol: 2, track: 1, voice: 'full', orbit: false, intro: true, clips: true }); await tap(p, 'Vibration: off');
     await p.reload(); assert.deepEqual(progress(await state(p)), progress(OLD)); ok('progress saved by the previous version is kept, music settings get their defaults');
 
     // undo inside a workout

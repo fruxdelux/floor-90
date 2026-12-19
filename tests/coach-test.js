@@ -24,7 +24,7 @@ const V1 = (({ off, ...x }) => x)(BASE), V3 = { ...BASE, music: false, vol: 3, t
 
   for (const [n, x, want] of [[1, V1, 'full'], [3, V3, 'full'], ['4 (voice on)', V4on, 'full'], ['4 (voice off)', V4off, 'off']]) {
     const p = await open(x); await p.click('text=More'); await p.waitForSelector('[data-x=voice][aria-pressed=true]'); assert.equal(await p.locator('[data-x=voice][aria-pressed=true]').getAttribute('data-v'), want);
-    await tap(p, 'Vibration: on'); const { voice, ...rest } = await state(p); assert.equal(voice, want); assert.deepEqual(rest, { off: [], music: true, vol: 2, track: 1, ...(({ voice: _, ...y }) => y)(x), vibrate: false });
+    await tap(p, 'Vibration: on'); const { voice, ...rest } = await state(p); assert.equal(voice, want); assert.deepEqual(rest, { off: [], music: true, orbit: false, intro: true, clips: true, vol: 2, track: 1, ...(({ voice: _, ...y }) => y)(x), vibrate: false });
     await tap(p, 'Short'); await p.reload(); await p.waitForSelector('[data-x=voice][data-v=short][aria-pressed=true]'); ok(`progress saved by version ${n} loads unchanged, voice: ${want}; the choice is remembered`); await p.context().close();
   }
 
@@ -33,8 +33,8 @@ const V1 = (({ off, ...x }) => x)(BASE), V3 = { ...BASE, music: false, vol: 3, t
     const r = await p.evaluate(() => { // the plan, worked out again from scratch for the whole session
       const ses = PROGRAM.buildSession(6, 'am'), out = []; let t = 0;
       ses.steps.forEach((st, i) => { const prev = ses.steps.slice(0, i).reverse().find(s => s.section === st.section), first = !ses.steps.slice(0, i).some(s => s.id === st.id);
-        GUIDE.plan({ mode: 'full', work: false, st, from: 0, led: i > 0, prev, first }).forEach(e => e.say && out.push([t + e.at, e.say])); t += st.prep;
-        GUIDE.plan({ mode: 'full', work: true, st, from: 0, led: true, next: ses.steps[i + 1] || null, enough: true }).forEach(e => e.say && out.push([t + e.at, e.say])); t += st.work; });
+        GUIDE.plan({ mode: 'full', work: false, st, from: 0, led: i > 0, prev, first, open: i === 0 ? GUIDE.LINES.am.open : null }).forEach(e => e.say && out.push([t + e.at, e.say])); t += st.prep;
+        GUIDE.plan({ mode: 'full', work: true, st, from: 0, led: true, next: ses.steps[i + 1] || null, enough: true, close: i === ses.steps.length - 1 ? GUIDE.LINES.am.close : null }).forEach(e => e.say && out.push([t + e.at, e.say])); t += st.work; });
       return { want: out, got: COACH_LOG.filter(e => e.say).map(e => [e.at, e.say]), total: t };
     });
     const t0 = r.got[0][0] - r.want[0][0]; let worst = 0;

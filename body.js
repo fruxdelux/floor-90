@@ -340,6 +340,8 @@
     down: (T, s) => reachW(T, s, [(s === 'l' ? 1 : -1) * 0.05, -1, 0.05], 0.06),
     hips: (T, s) => { const sg = s === 'l' ? 1 : -1, H = T['hipjoint_' + s], F = T.frames.hips; return { hand: v.add(v.add(H, v.mul(F[1], 0.13)), v.add(v.mul(F[0], sg * 0.08), v.mul(F[2], -0.02))), pole: v.norm(v.add(v.mul(F[0], sg), v.mul(F[2], -0.6))), palm: v.mul(F[0], -sg), dir: v.norm(v.add(v.mul(F[2], 1), v.mul(F[1], -0.5))), planted: true }; },
     wall: (T, s, o) => { const sg = s === 'l' ? 1 : -1, S = T['shoulder_' + s]; return { hand: [S[0] + sg * 0.02, o.wallY || S[1] - 0.02, o.wall - 0.03], pole: [sg * 0.8, -0.6, -0.2], palm: [0, 0, 1], dir: [0, 1, 0.2], planted: true }; },
+    // the intro's flex: 0 = arms hanging, 1 = both fists up, elbows out (a double biceps)
+    pump: (T, s, o) => { const u = o.pump || 0; return armFK(T, s, { flex: 4 * (1 - u) + 10 * u, abd: 12 + 68 * u, elbow: 10 + 100 * u, out: -75 * u }); },
     swing: (T, s, o) => armFK(T, s, { flex: (s === 'l' ? -1 : 1) * (o.sw || 0) * 28 + 4, abd: 5, elbow: 25 + 15 * Math.abs(o.sw || 0) }),
     circle: (T, s, o) => { const g = (o.circ || 0) * 360 - (s === 'l' ? 0 : 6); return armFK(T, s, { flex: g, abd: 14 + 10 * Math.max(0, -Math.sin(g * D)), elbow: 4 }); },
     side: (T, s, o) => { const g = (o.circ || 0) * 2 * Math.PI; return armFK(T, s, { flex: 12 * Math.sin(g), abd: 88 + 12 * Math.cos(g), elbow: 4, palm: [0, -1, 0] }); },

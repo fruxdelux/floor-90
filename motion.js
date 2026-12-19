@@ -54,6 +54,7 @@
   // when WebGL is missing, broken or too slow on this phone. At most 30 pictures a second, and only when the picture changes.
   const slow = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   const PREF = 'floor90-figure'; let mode = (() => { try { return localStorage.getItem(PREF) || ''; } catch (e) { return ''; } })(); // '' = 3D, 'low' = 3D cheaper, '2d'
+  const ORBIT_SEC = 24; let orbitOn = true; // seconds for one walk round him; the owner can turn it off in More
   const pool = {}, times = []; let shown = [], frame = 0, last = 0, ready = false;
   if (root.MAN && mode !== '2d') root.MAN.load().then(() => { ready = true; shown.forEach(m => { m.r = null; m.key = ''; }); kick(); }).catch(() => setMode('2d'));
   function setMode(m) { times.length = 0; skip = 3; mode = m; try { localStorage.setItem(PREF, m); } catch (e) { /* */ } for (const k in pool) { pool[k].r && pool[k].r.lose(); delete pool[k]; } shown.forEach(x => { x.r = null; x.key = ''; }); }
@@ -77,10 +78,11 @@
     if (!m.r || !m.r.draw || m.canvas.parentNode !== m.stage || (m.r.lost)) { attach(m); m.key = ''; }
     const c = m.clock(), q = c.st ? work(c.st, c.t) : loop(m.id, c.t), s = slow.matches ? calm(m.id, q, c.t) : q;
     const alt = F.hasAlt(m.id) && (s.rep || 0) % 2, side = (s.side || 0) ^ (alt ? 1 : 0), w = m.canvas.clientWidth, h = m.canvas.clientHeight;
-    const key = [s.p.toFixed(4), side, (s.breath || 0).toFixed(2), w, h, m.r.flat ? 1 : 0].join();
+    const turn = orbitOn && !m.r.flat && !slow.matches && !m.still ? Math.round(360 * c.t / ORBIT_SEC * 2) / 2 : -1; // half degrees; flat man, reduced motion and still pictures keep the usual view
+    const key = [s.p.toFixed(4), side, (s.breath || 0).toFixed(2), w, h, m.r.flat ? 1 : 0, turn].join();
     if (key !== m.key && w && h && root.POSES) {
       m.key = key; const a = performance.now(), cam = w / h;
-      if (m.cam !== cam.toFixed(2)) { m.r.view(root.POSES.camera(m.id, cam)); m.cam = cam.toFixed(2); }
+      if (turn >= 0) { m.r.view(root.POSES.orbit(m.id, cam, turn)); m.cam = 'o'; } else if (m.cam !== cam.toFixed(2)) { m.r.view(root.POSES.camera(m.id, cam)); m.cam = cam.toFixed(2); }
       m.r.draw(root.POSES.pose(m.id, s.p, { side, breath: (s.breath || 0) * 0.6 })); api.drawn[m.kind] = (api.drawn[m.kind] || 0) + 1; api.last[m.kind] = { id: m.id, p: s.p, side, label: s.label, flat: !!m.r.flat };
       measure(m, performance.now() - a);
     }
@@ -111,7 +113,7 @@
       try { if (!tr || (tr.flat && mode !== '2d' && ready)) { tc = document.createElement('canvas'); tc.width = 240; tc.height = 192; tr = (mode !== '2d' && ready && root.MAN && root.MAN.create(tc, 'low')) || root.FLAT.create(tc); }
         tr.view(root.POSES.camera(id, 1.25)); tr.draw(root.POSES.pose(id, root.POSES.get(id).b ? 1 : 0)); return tc.toDataURL('image/png'); } catch (e) { return ''; } });
   }
-  const api = { phase, work, loop, calm, mount, thumb, get mode() { return mode; }, setMode, drawn: {}, last: {} };
+  const api = { phase, work, loop, calm, mount, thumb, ORBIT_SEC, get orbit() { return orbitOn; }, setOrbit(on) { orbitOn = !!on; shown.forEach(m => { m.key = ''; m.cam = ''; }); kick(); }, get mode() { return mode; }, setMode, drawn: {}, last: {} };
   if (typeof module !== 'undefined') module.exports = api;
   root.MOTION = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -1,7 +1,8 @@
 /* Screens, guided session and saved progress. All data stays in this browser on this phone. */
 (function () {
   const P = PROGRAM, KEY = 'floor90-v1', $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet');
-  const fresh = () => ({ v: 1, current: 1, done: {}, log: [], swaps: {}, off: [], sound: true, vibrate: true, music: true, vol: 2, track: 1, voice: 'full', safetyOk: false, active: null, gapOk: '' });
+  const flag = k => { try { return localStorage.getItem(k) === 'off'; } catch (e) { return false; } }; // support switches for the test computer: a key set to 'off'
+  const fresh = () => ({ v: 1, current: 1, done: {}, log: [], swaps: {}, off: [], sound: true, vibrate: true, music: true, orbit: !flag('floor90-orbit'), intro: true, clips: true, vol: 2, track: 1, voice: 'full', safetyOk: false, active: null, gapOk: '' });
   let S = load(), play = null, month = '';
 
   /* ---------- saved data ---------- */
@@ -13,7 +14,7 @@
     for (const [k, v] of Object.entries(x.done || {})) { const m = /^(\d{1,2})-(am|pm)$/.exec(k); if (m && day(+m[1]) && date(v)) s.done[+m[1] + '-' + m[2]] = v; }
     if (Array.isArray(x.log)) s.log = x.log.filter(e => e && day(e.day) && (e.slot === 'am' || e.slot === 'pm') && date(e.date)).map(e => Object.assign({ day: e.day, slot: e.slot, date: e.date }, day(e.was) ? { was: e.was } : {}));
     for (const [k, v] of Object.entries(x.swaps || {})) if (Object.hasOwn(EXERCISES, k) && P.chain(k).includes(v)) s.swaps[k] = v;
-    ['sound', 'vibrate', 'music', 'safetyOk'].forEach(k => { if (typeof x[k] === 'boolean') s[k] = x[k]; });
+    ['sound', 'vibrate', 'music', 'orbit', 'intro', 'clips', 'safetyOk'].forEach(k => { if (typeof x[k] === 'boolean') s[k] = x[k]; });
     if (x.voice === false || ['off', 'short', 'full'].includes(x.voice)) s.voice = x.voice || 'off'; // version 4 saved true or false; true becomes the full guide
     if ([1, 2, 3].includes(x.vol)) s.vol = x.vol; if ([1, 2].includes(x.track)) s.track = x.track;
     const a = x.active; if (a && day(a.day) && (a.slot === 'am' || a.slot === 'pm') && Number.isInteger(a.step) && a.step >= 0 && a.step < 20 && Array.isArray(a.did)) s.active = { day: a.day, slot: a.slot, step: a.step, did: a.did.filter(n => Number.isInteger(n) && n >= 0 && n < 20) };
@@ -81,13 +82,15 @@
   }
 
   /* ---------- Today ---------- */
+  const ICON = { am: '<svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="26" r="9"/><path d="M24 8v6M24 38v6M6 26h6M36 26h6M11.5 13.5l4.2 4.2M32.3 34.3l4.2 4.2M11.5 38.5l4.2-4.2M32.3 17.7l4.2-4.2"/></svg>', pm: '<svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M34 30A14 14 0 0 1 18 8a15 15 0 1 0 16 22z"/><path d="M36 8v6M33 11h6M42 20v4M40 22h4"/></svg>' };
   function sessionCard(day, slot, primary) {
     const s = P.buildSession(day, slot, S.swaps), done = isDone(day, slot);
-    return `<section class="card ${done ? 'done' : ''}"><div class="top"><span>${slotName(slot)}</span><span>${done ? '<span class="tick">✓ Done</span>' : mins(s.total)}</span></div>
+    return `<section class="card ${slot} ${done ? 'done' : ''}"><div class="top"><span class="slot">${ICON[slot]}${slotName(slot)}</span><span>${done ? '<span class="tick">✓ Done</span>' : mins(s.total)}</span></div>
       <h2>${s.title}</h2>${done ? '' : `<p class="soft">${s.hard ? mainEx(s).join(', ') : 'Gentle movement and stretching'}</p>`}
       <button class="${primary ? 'main' : 'wide'}" data-go="#day-${day}-${slot}">${done ? 'Look again' : 'Open ' + slotName(slot).toLowerCase()}</button>${done ? undoButton(day, slot) : ''}</section>`;
   }
   function daysBetween(a, b) { return Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5); }
+  function streak() { const days = new Set(S.log.map(e => e.date)), d = new Date(); const f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; if (!days.has(f(d))) d.setDate(d.getDate() - 1); let n = 0; while (days.has(f(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
   function drawToday() {
     const le = S.log[S.log.length - 1], lastUndo = le && S.done[le.day + '-' + le.slot] === le.date ? undoButton(le.day, le.slot) : ''; // the session finished last
     if (finished()) { view.innerHTML = `<h1>90 days done</h1><p>You finished the whole plan. That is ${S.log.length} sessions.</p><p>Keep going by repeating the last weeks, or start again with harder choices.</p><button class="main" data-x="repeat">Repeat from day 64</button>${lastUndo}`; return; }
@@ -101,12 +104,16 @@
     else if (oldHalf && d < P.DAYS) note = `<div class="note"><p>The ${slotName(halfSlot).toLowerCase()} session of day ${d} is still open. Do it now, or move on. Both are fine.</p><button data-x="next">Move on to day ${d + 1}</button></div>`;
     const first = !isDone(d, 'am') ? 'am' : 'pm', isOff = S.off.includes(today()), trained = S.log.some(e => e.date === today());
     if (isOff) note = `<div class="note"><p><b>Marked: you can't train today.</b> That's fine. Day ${d} waits for you.</p><button data-x="offundo">Undo, I can train</button></div>` + note;
-    view.innerHTML = `<h1>Day ${d} of 90</h1><p class="soft">Week ${i.week}${i.light ? ', a lighter week on purpose' : d % 7 === 0 ? ', easy day' : ''}</p>
-      <div class="bar" role="progressbar" aria-label="Plan finished" aria-valuemin="0" aria-valuemax="180" aria-valuenow="${count}"><i></i></div>${note}
+    const hour = new Date().getHours(), hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening', run = streak(), pct = Math.round(count / 1.8);
+    const week = Array.from({ length: 7 }, (_, k) => (i.week - 1) * 7 + 1 + k).filter(n => n <= P.DAYS).map(n => { const full = bothDone(n), part = !full && (isDone(n, 'am') || isDone(n, 'pm')); return `<i class="${full ? 'full' : part ? 'part' : ''} ${n === d ? 'now' : ''}" title="Day ${n}"><span class="sr">Day ${n}${full ? ', done' : part ? ', half done' : ''}</span></i>`; }).join('');
+    view.innerHTML = `<section class="hero"><div class="ring" role="progressbar" aria-label="Plan finished" aria-valuemin="0" aria-valuemax="180" aria-valuenow="${count}"><b>${pct}%</b></div>
+      <div class="words"><p class="hello">${hello}</p><h1>Day ${d} of 90</h1><p class="soft">Week ${i.week}${i.light ? ', a lighter week on purpose' : d % 7 === 0 ? ', easy day' : ''}</p></div></section>
+      <div class="chips"><span class="chip"><b>${count}</b> of 180 sessions</span>${run >= 2 ? `<span class="chip hot"><b>${run}</b> days in a row</span>` : ''}</div>
+      <div class="week" aria-label="This week">${week}</div>${note}
       ${['am', 'pm'].map(s => sessionCard(d, s, s === first && !restNow && !S.active)).join('')}
       ${isOff || trained ? '' : '<button class="wide" data-x="off">I can\'t today</button>'}
-      <p class="soft">${count} of 180 sessions done. Stop if you feel sharp pain, dizziness or chest pain. Keep the floor dry.</p>`;
-    $('.bar i').style.width = count / 1.8 + '%';
+      <p class="soft">Stop if you feel sharp pain, dizziness or chest pain. Keep the floor dry.</p>`;
+    $('.ring').style.setProperty('--p', pct); // (the page's security rules do not allow style attributes in the markup)
   }
 
   /* ---------- calendar ---------- */
@@ -179,6 +186,9 @@
       <h2>Music in a workout</h2><button class="wide" data-x="music" aria-pressed="${S.music}">Music: ${S.music ? 'on' : 'off'}</button>
       <div class="seg" role="group" aria-label="Music volume">${['Quiet', 'Medium', 'Loud'].map((t, i) => `<button data-x="vol" data-v="${i + 1}" aria-pressed="${S.vol === i + 1}">${t}</button>`).join('')}</div>
       <div class="seg two" role="group" aria-label="Music track">${[1, 2].map(n => `<button data-x="track" data-v="${n}" aria-pressed="${S.track === n}">Track ${n}</button>`).join('')}</div>
+      <h2>Look</h2><button class="wide" data-x="orbit" aria-pressed="${S.orbit}">Camera round him: ${S.orbit ? 'slowly circles' : 'fixed'}</button>
+      <button class="wide" data-x="intro" aria-pressed="${S.intro}">Opening scene: ${S.intro ? 'once a day' : 'off'}</button><button class="wide" data-x="introplay">Watch the opening scene</button>
+      <button class="wide" data-x="clips" aria-pressed="${S.clips}">Short clips at start and end: ${S.clips ? 'on' : 'off'}</button>
       <h2>Voice in a workout</h2><div class="seg" role="group" aria-label="Voice">${[['off', 'Off'], ['short', 'Short'], ['full', 'Full guide']].map(([v, t]) => `<button data-x="voice" data-v="${v}" aria-pressed="${S.voice === v}">${t}</button>`).join('')}</div><button class="wide" data-x="testvoice">Test voice</button>
       <p class="soft">${S.voice === 'full' ? 'Says what comes next, counts down, counts your reps and tells you when to change side. You can train without looking.' : S.voice === 'short' ? 'Says only "Go" and "Stop. Rest."' : 'Beeps only.'}</p>
       <h2>Your progress</h2><p class="soft">Progress is saved only on this phone. Save a copy now and then, for example before you change phones.</p>
@@ -228,7 +238,8 @@
   function enough(i) { const d = new Set(play.did); d.add(i); return d.size >= play.ses.steps.length / 2; }
   function plan(from, lead, led) {
     const st = part(), i = play.i, steps = play.ses.steps, main = steps.slice(0, i).reverse().find(s => s.section === st.section);
-    return GUIDE.plan({ mode: voiceMode(), sound: S.sound, work: play.work, st, from, lead, led, prev: main, next: play.work ? steps[i + 1] : null, first: !play.work && firstTime(i), enough: enough(i) });
+    const open = !play.work && i === 0 && !play.opened && !MEDIA.has(play.slot + '-start') ? GUIDE.LINES[play.slot].open : null; // the opening line, once, unless the bathroom clip says it
+    return GUIDE.plan({ mode: voiceMode(), sound: S.sound, work: play.work, st, from, lead, led, prev: main, next: play.work ? steps[i + 1] : null, first: !play.work && firstTime(i), open, enough: enough(i), close: play.work && !steps[i + 1] && enough(i) && !MEDIA.has(play.slot + '-end') ? GUIDE.LINES[play.slot].close : null });
   }
   function accent(e, at) { // the music's own soft sounds instead of the beeps, on the beat
     if (!S.music || !e.beep) return false; const cue = P.look(part().id).cue || [];
@@ -269,6 +280,7 @@
   function go(i, work, undo = null, base = null, at = 0) {
     const ended = play.work && !play.over; play.undo = undo;
     if (i >= play.ses.steps.length) return finish(ended, base);
+    if (i !== 0 || work) play.opened = true; // the opening line belongs to the first rest only
     play.i = Math.max(0, i); play.work = work; play.sec = null; play.wait = false; play.held = false; remember();
     if (play.paused) { play.t = at; COACH.hush(); MUSIC.pause(); }
     else if (base != null) { play.anchor = base; play.t = COACH.now() - base; play.run = true; sound(0, null, true, true); }
@@ -317,11 +329,11 @@
   }
   function finish(ended, base) {
     const n = play.ses.steps.length, got = play.did.size, { day, slot } = play, ok = got >= n / 2, i = play.i; play.over = true; play.run = false; keepAwake(false);
-    if (base == null) { COACH.hush(); if (ended) { const T = play.ses.steps[i].work, ev = GUIDE.plan({ mode: voiceMode(), sound: S.sound, work: true, st: play.ses.steps[i], from: T, next: null, enough: ok }); COACH.run(ev, COACH.now() - T, { beeps: S.sound }); ev.filter(e => e.buzz).forEach(e => buzz(e.buzz)); } }
+    if (base == null) { COACH.hush(); if (ended) { const T = play.ses.steps[i].work, ev = GUIDE.plan({ mode: voiceMode(), sound: S.sound, work: true, st: play.ses.steps[i], from: T, next: null, enough: ok, close: ok && !MEDIA.has(slot + '-end') ? GUIDE.LINES[slot].close : null }); COACH.run(ev, COACH.now() - T, { beeps: S.sound }); ev.filter(e => e.buzz).forEach(e => buzz(e.buzz)); } }
     MUSIC.stop(); if (ok) complete(day, slot); else { S.active = null; save(); }
     const next = slot === 'am' ? 'See you this evening.' : 'Sleep well. The next day is ready for you tomorrow.';
-    view.innerHTML = `<h1>${ok ? 'Well done' : 'Session ended'}</h1><p class="amount">${got} of ${n} parts done</p><p>${ok ? `Day ${day}, ${slotName(slot).toLowerCase()}, is saved. ${next}` : 'You skipped more than half, so it is not checked off yet.'}</p>${ok ? '' : '<button class="wide" data-x="anyway">Check it off anyway</button>'}<button class="main" data-x="home">Back to Today</button>${play.undo ? `<p class="soft gap">Tapped Done by accident?</p><button class="wide undo" data-x="undo">Undo</button>` : ''}`;
-    document.body.classList.remove('playing'); view.onanyway = () => { complete(day, slot); ACT.home(); };
+    view.innerHTML = `<h1>${ok ? 'Well done' : 'Session ended'}</h1>${ok ? `<p class="say">${MEDIA.say(slot + '-end')}</p>` : ''}<p class="amount">${got} of ${n} parts done</p><p>${ok ? `Day ${day}, ${slotName(slot).toLowerCase()}, is saved. ${next}` : 'You skipped more than half, so it is not checked off yet.'}</p>${ok ? '' : '<button class="wide" data-x="anyway">Check it off anyway</button>'}<button class="main" data-x="home">Back to Today</button>${play.undo ? `<p class="soft gap">Tapped Done by accident?</p><button class="wide undo" data-x="undo">Undo</button>` : ''}`;
+    document.body.classList.remove('playing'); if (ok && base == null) MEDIA.clip(slot + '-end'); view.onanyway = () => { complete(day, slot); ACT.home(); };
   }
 
   /* ---------- taps and pages ---------- */
@@ -332,6 +344,7 @@
     back7: () => setDay(S.current - 7), repeat: () => setDay(64), setday: v => setDay(+v), gapok: () => { S.gapOk = S.log[S.log.length - 1].date; save(); draw(); },
     sound: () => { S.sound = !S.sound; save(); drawMore(); }, music: () => { S.music = !S.music; save(); drawMore(); }, vol: v => { S.vol = +v; save(); drawMore(); }, track: v => { S.track = +v; save(); drawMore(); }, vibrate: () => { S.vibrate = !S.vibrate; save(); drawMore(); if (S.vibrate) buzz(80); },
     voice: v => { S.voice = v; save(); drawMore(); },
+    orbit: () => { S.orbit = !S.orbit; save(); MOTION.setOrbit(S.orbit); drawMore(); }, intro: () => { S.intro = !S.intro; save(); drawMore(); }, clips: () => { S.clips = !S.clips; save(); drawMore(); }, introplay: () => INTRO.start({ force: true }),
     testvoice: () => COACH.test(ok => { if (!ok && location.hash === '#more' && !sheet.open) alertSheet('No sound', 'The app could not play its voice. Check that the phone is not on silent and that the media volume is up. The workout still works with vibration.'); }),
     off: () => { if (!S.off.includes(today())) S.off.push(today()); save(); draw(); }, offundo: () => { S.off = S.off.filter(x => x !== today()); save(); draw(); },
     month: v => { const [y, m] = month.split('-').map(Number), d = new Date(y, m - 1 + +v, 1); month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; drawCalendar(); },
@@ -345,7 +358,7 @@
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-x],[data-go]'); if (!b || sheet.contains(b)) return;
-    if (b.dataset.go) nav(b.dataset.go); else ACT[b.dataset.x](b.dataset.v);
+    if (b.dataset.go) { nav(b.dataset.go); const m = /^#day-(\d{1,2})-(am|pm)$/.exec(b.dataset.go); if (m && !isDone(+m[1], m[2])) MEDIA.clip(m[2] + '-start'); } else ACT[b.dataset.x](b.dataset.v);
   });
   function nav(h) { if (location.hash === h) draw(); else location.hash = h; }
   function draw() {
@@ -364,5 +377,7 @@
   });
   window.addEventListener('pagehide', () => { COACH.hush(); MUSIC.pause(); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  MOTION.setOrbit(S.orbit); MEDIA.configure({ enabled: () => S.clips, sound: () => S.sound });
   draw();
+  if (S.intro && !S.active && ['', '#today'].includes(location.hash)) INTRO.start();
 })();
