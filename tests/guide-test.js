@@ -28,13 +28,13 @@ for (const ses of sessions) {
     if (rest.some(x => x.say === G.amount(st))) amounts++; if (rest.some(x => x.say === G.position(st.id))) cues++;
     if (!ses.steps.slice(0, i).some(s => s.id === st.id)) firsts++;
     const prev = ses.steps.slice(0, i).reverse().find(s => s.section === st.section); if (st.of > 1 && (!prev || prev.set !== st.set)) { roundWanted++; if (rest.some(x => x.say === G.round(st))) rounds++; }
-    t += st.prep; [3, 2, 1].forEach(n => assert(at(G.number(n), t - n), `${name} step ${i + 1}: "${n}" not at ${t - n}`)); assert(at('Go!', t), name + ' Go');
+    t += st.prep; [3, 2, 1].forEach(n => assert(at('cd' + n, t - n), `${name} step ${i + 1}: "${n}" not at ${t - n}`)); assert(at('Go!', t), name + ' Go');
     const one = (st.work - (e.sides === 2 ? P.SWITCH : 0)) / e.sides;
     for (let side = 0; side < e.sides; side++) {
       const s = t + side * (one + P.SWITCH), end = s + one;
       if (st.reps) { const [a, b, c] = st.tempo, L = a + b + c; for (let r = 0; r < st.reps; r++) assert(at(G.number(r + 1), s + r * L + a + b), `${name} ${st.id}: rep ${r + 1} not counted on the last phase`); if (st.reps > 2) assert(at('Last one.', s + (st.reps - 1) * L), `${name} ${st.id}: no "Last one"`); }
-      else { if (e.half) assert(at('Change side.', s + one / 2), name + ' change knee halfway'); else if (one >= 30) assert(at('Halfway.', s + one / 2), name + ' halfway'); if (one >= 16) assert(at('Ten seconds.', end - 10), name + ' ten seconds'); if (one >= 6) [3, 2, 1].forEach(n => assert(at(G.number(n), end - n), `${name} ${st.id}: countdown ${n}`)); }
-      if (side === 0 && e.sides === 2) { assert(at('Change side.', end), name + ' change side'); [3, 2, 1].forEach(n => assert(at(G.number(n), end + P.SWITCH - n))); assert(at('Go!', end + P.SWITCH)); }
+      else { if (e.half) assert(at('Change side.', s + one / 2), name + ' change knee halfway'); else if (one >= 30) assert(at('Halfway.', s + one / 2), name + ' halfway'); if (one >= 16) assert(at('Ten seconds.', end - 10), name + ' ten seconds'); if (one >= 6) [3, 2, 1].forEach(n => assert(at('cd' + n, end - n), `${name} ${st.id}: countdown ${n}`)); }
+      if (side === 0 && e.sides === 2) { assert(at('Change side.', end), name + ' change side'); [3, 2, 1].forEach(n => assert(at('cd' + n, end + P.SWITCH - n))); assert(at('Go!', end + P.SWITCH)); }
     }
     t += st.work;
     if (i === ses.steps.length - 1) assert(at('Workout finished. Well done.', t + CL.list['Stop.'][2] + 0.35), name + ' end'); else assert(at(st === st && ses.steps[i + 1].prep < 10 ? 'Stop.' : 'Stop. Rest.', t), name + ' stop');
@@ -44,7 +44,7 @@ ok(`${sessions.length} sessions (with every easier choice): ${words} words, none
 ok('every rest says the next exercise', `amount in ${Math.round(100 * amounts / rests)}% of rests, round in ${rounds} of ${roundWanted} new rounds, position cue in ${cues} of ${firsts} first appearances`);
 
 // the important words win when there is not enough room: a pretend clash
-{ const st = P.buildSession(1, 'am').steps[4], ev = G.plan({ mode: 'full', work: false, st: { ...st, prep: 6 }, from: 0, lead: 'stop', first: true }).filter(e => e.say); assert.deepEqual(ev.slice(-4).map(e => e.say), ['Three.', 'Two.', 'One.', 'Go!']); assert(ev[0].say === 'Stop.'); ok('a 6-second rest: "Stop.", the name if it fits, then the countdown', ev.map(e => e.say).join(' ')); }
+{ const st = P.buildSession(1, 'am').steps[4], ev = G.plan({ mode: 'full', work: false, st: { ...st, prep: 6 }, from: 0, lead: 'stop', first: true }).filter(e => e.say); assert.deepEqual(ev.slice(-4).map(e => e.say), ['cd3', 'cd2', 'cd1', 'Go!']); assert(ev[0].say === 'Stop.'); ok('a 6-second rest: "Stop.", the name if it fits, then the countdown', ev.map(e => e.say).join(' ')); }
 // after a pause in the middle: only words from that second on, and the next exercise said again when there is room
 for (const ses of sessions.slice(0, 40)) ses.steps.forEach((st, i) => {
   for (const from of [0.5, 2.5, st.prep - 4.5, st.prep - 2.5].filter(x => x > 0)) { const ev = G.plan({ mode: 'full', work: false, st, from }).filter(e => e.say); assert(ev.every(e => e.at >= from - 1e-6)); if (st.prep - 3 - from > 2.2) assert(ev.some(e => e.say === G.nextName(st.id)), 'again after resume ' + st.id); }

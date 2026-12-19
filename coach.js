@@ -58,7 +58,7 @@
     for (const s of live) { try { s.stop(); } catch (e) { /* not started */ } } live = []; spans = []; if (window.MUSIC) MUSIC.duckAt(null);
   }
   function test(done) { // "Test voice" in More
-    context(); now(); const t = ['Next: Push-up.', 'Ten reps.', 'Three.', 'Two.', 'One.', 'Go!'];
+    context(); now(); const t = ['Next: Push-up.', 'Ten reps.', 'cd3', 'cd2', 'cd1', 'Go!'];
     load(t).then(ok => { const wait = () => ready(t) ? go() : setTimeout(wait, 30); const go = () => { hush(); let at = 0; run(t.map((s, i) => { const e = { at, say: s, pri: 3 }; at += i < 1 ? GUIDE.len(s) + 0.12 : i < 2 ? 1.2 : 1; return e; }), now() + 0.1); done(true); }; if (!ok || !onAudio()) return done(false); wait(); });
   }
   const api = { get live() { return ac ? live.filter(s => !(s.end < ac.currentTime)).length : 0; }, context, now, audio, onAudio, load, ready, run, hush, test, get ac() { return ac; } };

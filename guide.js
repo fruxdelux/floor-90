@@ -29,7 +29,7 @@
   const nextName = id => 'Next: ' + P.look(id).name + '.';
   function amount(st) { const each = P.look(st.id).sides === 2 ? ' each side' : ''; return Cap(words(st.reps || st.sec)) + (st.reps ? (st.reps === 1 ? ' rep' : ' reps') : ' seconds') + each + '.'; }
   const round = st => `Round ${words(st.set)} of ${words(st.of)}.`;
-  const FIXED = ['Go!', 'Stop.', 'Stop. Rest.', 'Stop. Well done.', 'Workout finished. Well done.', 'Halfway.', 'Ten seconds.', 'Last one.', 'Change side.'];
+  const FIXED = ['Go!', 'Stop.', 'Stop. Rest.', 'Stop. Well done.', 'Workout finished. Well done.', 'Halfway.', 'Ten seconds.', 'Last one.', 'Change side.', 'cd3', 'cd2', 'cd1'];
   const FINAL = 'Workout finished. Well done.';
   // v6: the line at the start of a workout (during the first rest, before the first exercise is announced) and the line after "Workout finished. Well done.". The app leaves them out when a bathroom clip says the same thing.
   const LINES = { am: { open: "Let's crack the morning.", close: "Let's start the day rocking!" }, pm: { open: "Let's rock the evening.", close: 'We will grow stronger in the night.' } };
@@ -48,7 +48,7 @@
     const { st, work } = o, from = o.from || 0, full = o.mode === 'full', out = [], T = work ? st.work : st.prep, e = P.look(st.id);
     const say = (at, text, pri) => { if (at >= from - 0.001) out.push({ at, say: text, pri, dur: len(text) }); };
     const beep = (at, name) => { if (at >= from - 0.001) out.push({ at, beep: name }); }, buzz = (at, p) => { if (at >= from - 0.001) out.push({ at, buzz: p }); };
-    const count = end => [3, 2, 1].forEach(n => { if (full) say(end - n, number(n), 2); else beep(end - n, 'tick'); buzz(end - n, 40); });
+    const count = end => [3, 2, 1].forEach(n => { if (full) say(end - n, 'cd' + n, 2); else beep(end - n, 'tick'); buzz(end - n, 40); });
     const go = at => { if (full) { say(at, 'Go!', 3); if (at >= from - 0.001) out.push({ at, beep: 'go', only: 1 }); } else { beep(at, 'go'); if (o.mode === 'short') say(at + (o.sound ? 0.3 : 0), 'Go!', 3); } buzz(at, 250); };
     const stop = (at, list) => { // returns when the words are over
       if (full) { let t = at; list.forEach((w, i) => { say(t, w, 3); t += len(w) + (i < list.length - 1 ? 0.35 : 0); }); buzz(at, list.includes(FINAL) ? [200, 100, 200, 100, 400] : [120, 80, 120]); return t; }
