@@ -10,6 +10,7 @@ const ok = (n, extra = '') => console.log('PASS ', n, extra);
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', args: ['--disable-gpu'] });
   const context = async (w, h) => {
     const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, acceptDownloads: true });
+    await c.route('**/media/slots.json', r => r.fulfill({ contentType: 'application/json', body: '{"clips":[],"audio":[]}' })); // these tests are about the plain v6 behaviour (voice lines, no clip box over the buttons); v6-test.js covers the clips
     await c.addInitScript({ path: path.join(__dirname, 'fake-audio.js') }); // the audio clock follows the test's clock
     c.on('page', p => { p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message/.test(m.text())) problems.push(m.text()); }); p.on('pageerror', e => problems.push(e.message)); p.on('request', q => { if (!q.url().startsWith(url) && !/^(blob|data):/.test(q.url())) foreign.push(q.url()); }); });
     return c;

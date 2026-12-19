@@ -13,8 +13,8 @@
   };
   const SOUNDS = { intro: 'audio/intro.m4a', 'intro-pump': 'audio/intro-pump.m4a' }; // where each sound lives when it exists
   // media/slots.json says which files have been delivered: { "clips": ["am-start", ...], "audio": ["intro", "clip-am-start", ...] }. Nothing is requested that is not listed, so a missing file costs nothing and shows no error.
-  let have = { clips: [], audio: [] }, enabled = () => true, soundOn = () => true, now = null;
-  const slots = typeof fetch === 'function' ? fetch('media/slots.json').then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.clips) && Array.isArray(j.audio)) have = { clips: j.clips.filter(x => CLIPS[x]), audio: j.audio.filter(x => /^[a-z-]+$/.test(x)) }; }).catch(() => {}) : Promise.resolve();
+  let have = { clips: [], audio: [], jingles: [] }, failed = new Set(), enabled = () => true, soundOn = () => true, now = null;
+  const slots = typeof fetch === 'function' ? fetch('media/slots.json').then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.clips) && Array.isArray(j.audio)) have = { clips: j.clips.filter(x => CLIPS[x]), audio: j.audio.filter(x => /^[a-z-]+$/.test(x)), jingles: (Array.isArray(j.jingles) ? j.jingles : []).filter(f => /^(am|pm)-start-jingle\.(m4a|mp3|ogg|wav)$/.test(f)) }; }).catch(() => {}) : Promise.resolve();
   const audioSrc = n => SOUNDS[n] || (n.startsWith('clip-') && CLIPS[n.slice(5)] ? `audio/${n}.m4a` : '');
   /* a sound from the sound slots; silent when there is no file, when sound is off, or when the phone does not allow sound without a tap */
   function sound(name) {
@@ -23,14 +23,20 @@
     return h;
   }
   /* clip(name, cb): shows the clip over whatever is on screen, once it is ready. The app behind does not wait. cb runs when it ends or is skipped; it does not run when there is no clip. */
+  /* Jingles (v6.1 slot): a short sound for the start of a workout, played together with the bathroom clip. To fill it: put jingles/am-start-jingle.m4a (and/or pm-start-jingle.m4a; .mp3 .ogg .wav also work) in the folder and list the file name in media/slots.json: "jingles": ["am-start-jingle.m4a"]. Not listed or missing = nothing plays and nothing is requested. Timing and level: change JINGLE. */
+  const JINGLE = { volume: 0.5, delayMs: 0 };
+  function jingle(name) {
+    const f = have.jingles.find(x => x.startsWith(name + '-jingle.')); if (!f || !enabled() || !soundOn() || typeof Audio !== 'function') return;
+    const a = new Audio('jingles/' + f); a.volume = JINGLE.volume; a.addEventListener('canplaythrough', () => setTimeout(() => a.play().catch(() => {}), JINGLE.delayMs), { once: true });
+  }
   function clip(name, cb) {
-    const c = CLIPS[name]; if (!c || !enabled() || now || !doc || typeof doc.createElement !== 'function') return false;
+    const c = CLIPS[name]; if (!c || !enabled() || now || !doc || typeof doc.createElement !== 'function') return false; jingle(name);
     if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     if (!have.clips.includes(name)) return false; // no file delivered for this slot: nothing happens
     const v = doc.createElement('video'); v.className = 'clipvideo'; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = c.src;
     const a = typeof Audio === 'function' && have.audio.includes('clip-' + name) ? new Audio(`audio/clip-${name}.m4a`) : null; let audioOk = false, shown = false, over = false; const el = doc.createElement('div');
     el.className = 'clip'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', c.say);
-    const stop = ended => { if (over) return; over = true; clearTimeout(timer); try { v.pause(); a && a.pause(); } catch (e) { /* */ } v.removeAttribute('src'); try { v.load(); } catch (e) { /* */ } el.remove(); now = null; doc.removeEventListener('keydown', key); if (shown && cb) cb(ended); };
+    const stop = ended => { if (over) return; over = true; if (!shown) failed.add(name); /* never shown (error or too slow): the app's own voice line says it instead */ clearTimeout(timer); try { v.pause(); a && a.pause(); } catch (e) { /* */ } v.removeAttribute('src'); try { v.load(); } catch (e) { /* */ } el.remove(); now = null; doc.removeEventListener('keydown', key); if (shown && cb) cb(ended); };
     const key = e => { if (e.key === 'Escape') stop(false); };
     const show = () => {
       if (over || shown) return; shown = true; el.append(v); el.insertAdjacentHTML('beforeend', `<p class="say" aria-live="polite">${c.say}</p><button class="skip" type="button">Skip</button>`);
@@ -43,6 +49,6 @@
     now = { name, stop };
     return true;
   }
-  root.MEDIA = { CLIPS, SOUNDS, slots, has: n => !!CLIPS[n] && enabled() && have.clips.includes(n) && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), /* a clip will play for this slot */ get have() { return have; }, clip, sound, say: n => (CLIPS[n] || {}).say || '', stop: () => now && now.stop(false), get playing() { return !!now; }, configure(o) { if (o.enabled) enabled = o.enabled; if (o.sound) soundOn = o.sound; } };
+  root.MEDIA = { JINGLE, CLIPS, SOUNDS, slots, has: n => !!CLIPS[n] && enabled() && have.clips.includes(n) && !failed.has(n) && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches), /* a clip will play for this slot */ get have() { return have; }, clip, check(n) { /* quiet test that the file can be fetched; if not, has(n) turns false and the voice line is used */ if (typeof fetch !== 'function' || !CLIPS[n] || !have.clips.includes(n) || failed.has(n)) return; fetch(CLIPS[n].src).then(r => { if (!r.ok) failed.add(n); if (r.body && r.body.cancel) r.body.cancel(); }).catch(() => failed.add(n)); }, sound, say: n => (CLIPS[n] || {}).say || '', stop: () => now && now.stop(false), get playing() { return !!now; }, configure(o) { if (o.enabled) enabled = o.enabled; if (o.sound) soundOn = o.sound; } };
   if (typeof module !== 'undefined') module.exports = root.MEDIA;
 })(typeof self !== 'undefined' ? self : globalThis);

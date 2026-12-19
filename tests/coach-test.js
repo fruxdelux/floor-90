@@ -12,6 +12,7 @@ const V1 = (({ off, ...x }) => x)(BASE), V3 = { ...BASE, music: false, vol: 3, t
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', args: ['--disable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
   const open = async (saved, o = {}) => {
     const c = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, serviceWorkers: o.block ? 'block' : 'allow' }), p = await c.newPage();
+    await c.route('**/media/slots.json', r => r.fulfill({ contentType: 'application/json', body: '{"clips":[],"audio":[]}' })); // these tests are about the plain v6 behaviour (voice lines, no clip box over the buttons); v6-test.js covers the clips
     if (!o.real) { await c.addInitScript({ path: path.join(__dirname, 'fake-audio.js') }); await p.clock.install({ time: new Date('2026-12-16T07:00:00') }); } else await c.addInitScript(() => { window.COACH_LOG = []; });
     if (o.block) await p.route('**/voice/clips.bin', r => r.abort());
     p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message/.test(m.text()) && !(o.block && /Failed to load|Service Worker registration blocked/.test(m.text()))) problems.push(m.text()); }); p.on('pageerror', e => problems.push(e.message)); p.on('request', q => { if (!q.url().startsWith(url) && !/^(blob|data):/.test(q.url())) foreign.push(q.url()); });

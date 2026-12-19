@@ -223,7 +223,7 @@
   // play.anchor = clock time when the current part began; play.t = seconds into the part while the clock is held (pause, a sheet, waiting for sound).
   function startPlay(day, slot, from) {
     const ac = COACH.context(), ses = P.buildSession(day, slot, S.swaps), step = from ? Math.min(from.step, ses.steps.length - 1) : 0;
-    play = { day, slot, ses, i: step, work: false, t: 0, run: false, wait: true, paused: false, undo: null, did: new Set(from ? from.did : []), anchor: 0, events: [], buzzed: 0, clips: null, ticked: performance.now() };
+    play = { day, slot, ses, i: step, work: false, t: 0, run: false, wait: true, paused: false, undo: null, did: new Set(from ? from.did : []), anchor: 0, events: [], buzzed: 0, clips: null, ticked: performance.now() }; MEDIA.check(slot + '-end'); // if the end clip's file cannot be fetched, the voice line is kept
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     nav('#play'); remember(); keepAwake(true); clearInterval(startPlay.id); startPlay.id = setInterval(tick, 50);
     const me = play, begin = () => { if (play === me && me.wait) { me.wait = false; if (!me.paused) carry(0); } }; // starts when the sound is ready, or after 1.5 s without it

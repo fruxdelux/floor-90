@@ -1,4 +1,5 @@
 {
- "clips": [],
- "audio": []
+ "clips": ["am-start", "pm-start", "am-end", "pm-end"],
+ "audio": [],
+ "jingles": []
 }

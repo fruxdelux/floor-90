@@ -10,6 +10,7 @@ for (let d = 1; d <= 5; d++) for (const t of ['am', 'pm']) { const date = `2026-
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', args: ['--disable-gpu', '--mute-audio'] });
   const open = async (o = {}) => {
     const c = await browser.newContext({ viewport: { width: o.w || 360, height: o.h || 740 }, isMobile: true, hasTouch: true, reducedMotion: o.calm ? 'reduce' : 'no-preference' }); if (o.time) await c.addInitScript({ path: path.join(__dirname, 'fake-audio.js') }); if (o.noGL) await c.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...x) { return /webgl/.test(k) ? null : g.call(this, k, ...x); }; }); // the audio clock follows the test's clock
+    await c.route('**/media/slots.json', r => r.fulfill({ contentType: 'application/json', body: '{"clips":[],"audio":[]}' })); // these tests are about the plain v6 behaviour (voice lines, no clip box over the buttons); v6-test.js covers the clips
     const p = await c.newPage();
     p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message/.test(m.text())) problems.push(m.text()); }); p.on('pageerror', e => problems.push(e.message)); p.on('request', q => { if (!q.url().startsWith(url) && !/^(blob|data):/.test(q.url())) foreign.push(q.url()); });
     if (o.time) await p.clock.install({ time: new Date(o.time) }); await p.goto(url);
