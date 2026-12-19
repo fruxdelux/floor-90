@@ -2,6 +2,7 @@
 (function () {
   const P = PROGRAM, KEY = 'floor90-v1', $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet');
   const flag = k => { try { return localStorage.getItem(k) === 'off'; } catch (e) { return false; } }; // support switches for the test computer: a key set to 'off'
+  const introWhy = () => { let w = ''; try { w = localStorage.getItem('floor90-intro-why') || ''; } catch (e) { /* */ } return w && w !== 'playing' ? w : ''; }; // why the opening scene did not play last time (v6.3)
   const fresh = () => ({ v: 1, current: 1, done: {}, log: [], swaps: {}, off: [], sound: true, vibrate: true, music: true, orbit: !flag('floor90-orbit'), intro: true, clips: true, vol: 2, track: 1, voice: 'full', safetyOk: false, active: null, gapOk: '' });
   let S = load(), play = null, month = '';
 
@@ -187,7 +188,7 @@
       <div class="seg" role="group" aria-label="Music volume">${['Quiet', 'Medium', 'Loud'].map((t, i) => `<button data-x="vol" data-v="${i + 1}" aria-pressed="${S.vol === i + 1}">${t}</button>`).join('')}</div>
       <div class="seg two" role="group" aria-label="Music track">${[1, 2].map(n => `<button data-x="track" data-v="${n}" aria-pressed="${S.track === n}">Track ${n}</button>`).join('')}</div>
       <h2>Look</h2><button class="wide" data-x="orbit" aria-pressed="${S.orbit}">Camera round him: ${S.orbit ? 'slowly circles' : 'fixed'}</button>
-      <button class="wide" data-x="intro" aria-pressed="${S.intro}">Opening scene: ${S.intro ? 'once a day' : 'off'}</button><button class="wide" data-x="introplay">Watch the opening scene</button>
+      <button class="wide" data-x="intro" aria-pressed="${S.intro}">Opening scene: ${S.intro ? 'every time the app opens' : 'off'}</button><button class="wide" data-x="introplay">Watch the opening scene</button>${S.intro && introWhy() ? `<p class="soft">Last opening: ${introWhy()}</p>` : ''}
       <button class="wide" data-x="clips" aria-pressed="${S.clips}">Short clips at start and end: ${S.clips ? 'on' : 'off'}</button>
       <h2>Voice in a workout</h2><div class="seg" role="group" aria-label="Voice">${[['off', 'Off'], ['short', 'Short'], ['full', 'Full guide']].map(([v, t]) => `<button data-x="voice" data-v="${v}" aria-pressed="${S.voice === v}">${t}</button>`).join('')}</div><button class="wide" data-x="testvoice">Test voice</button>
       <p class="soft">${S.voice === 'full' ? 'Says what comes next, counts down, counts your reps and tells you when to change side. You can train without looking.' : S.voice === 'short' ? 'Says only "Go" and "Stop. Rest."' : 'Beeps only.'}</p>

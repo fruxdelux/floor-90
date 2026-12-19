@@ -1,5 +1,5 @@
 // Run: node tests/v6-test.js   Version 6 in a real browser with real 3D (software renderer), real clock:
-// the opening scene (once a day, skippable by a tap, never covers the app for long, ends by itself, silent when "reduce motion" or the flat man is on or the switch is off),
+// the opening scene (at every opening, skippable by a tap, never covers the app for long, ends by itself, silent when "reduce motion" or the flat man is on or the switch is off),
 // the orbit switch in More, the saved progress of version 5 still loads, the clip slots do nothing without a file, nothing is requested that is not there.
 const path = require('path'), assert = require('assert'), { chromium } = require(process.env.PLAYWRIGHT || path.join(process.env.APPDATA, 'npm/node_modules/openclaw/node_modules/playwright-core')), serve = require('./serve.js');
 let blockedClip = false; const ok = (n, extra = '') => console.log('PASS ', n, extra), problems = [], requests = [];
@@ -10,14 +10,15 @@ const V5 = { v: 1, current: 6, done: { '1-am': '2026-12-11' }, log: [{ day: 1, s
     await c.addInitScript(i => { try { if (i.state && !localStorage.getItem('floor90-v1')) localStorage.setItem('floor90-v1', JSON.stringify(i.state)); if (i.flat) localStorage.setItem('floor90-figure', '2d'); if (i.intro) localStorage.setItem('floor90-intro', i.intro); } catch (e) { /* */ } }, init);
     const p = await c.newPage(); p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/GL Driver/.test(m.text()) && !/\/jingles\//.test(m.location().url) && !(/Failed to load resource/.test(m.text()) && /jingles/.test(JSON.stringify(m.location()))) && !(blockedClip && /ERR_FAILED|Failed to load resource/.test(m.text()))) problems.push(m.text()); }); p.on('request', q => requests.push(q.url())); return p; };
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  // 1. first open of the day: the scene plays, a tap skips it, the app is right there
+  // 1. every opening: the scene plays, a tap skips it, the app is right there
   let p = await open({}, { state: V5 }); await p.goto(url); await p.waitForSelector('.intro canvas', { timeout: 15000 }); assert(await p.evaluate(() => !!document.querySelector('#view h1')), 'the app is drawn underneath');
-  assert(await p.evaluate(() => INTRO.playing)); ok('opening scene plays on the first open of the day, over an already drawn app');
+  assert(await p.evaluate(() => INTRO.playing)); ok('opening scene plays when the app opens, over an already drawn app');
   await p.waitForTimeout(600); await p.touchscreen.tap(195, 400); await p.waitForSelector('.intro', { state: 'detached', timeout: 3000 }); ok('one tap skips it');
-  assert.equal(await p.evaluate(() => localStorage.getItem('floor90-intro')), today()); await p.getByRole('button', { name: 'Open morning', exact: true }).first().click(); await p.waitForSelector('text=Start'); ok('the app answers at once after the skip');
-  await p.reload(); await p.waitForSelector('#view h1'); await p.waitForTimeout(2500); assert(!(await p.evaluate(() => !!document.querySelector('.intro') || INTRO.playing))); ok('not again on the same day');
+  await p.getByRole('button', { name: 'Open morning', exact: true }).first().click(); await p.waitForSelector('text=Start'); ok('the app answers at once after the skip');
+  await p.goto('about:blank'); await p.goto(url); await p.waitForSelector('.intro canvas', { timeout: 15000 }); assert(await p.evaluate(() => INTRO.playing)); ok('v6.3: plays again on every cold start, also the same day (v6.2 gate removed)');
+  await p.waitForTimeout(1200); assert.equal(await p.evaluate(() => !!document.querySelector('.intro canvas') && INTRO.playing), true); await p.touchscreen.tap(195, 400); await p.waitForSelector('.intro', { state: 'detached', timeout: 3000 });
   // 2. it ends by itself (or leaves quietly when the computer is too slow for it), and never stays
-  await p.evaluate(() => INTRO.start({ force: true })); await p.waitForSelector('.intro', { timeout: 8000 }); await p.waitForSelector('.intro', { state: 'detached', timeout: 15000 }); ok('left alone it ends by itself (about 5 s, sooner on a phone that is too slow)');
+  await p.evaluate(() => INTRO.start({ force: true })); await p.waitForSelector('.intro', { timeout: 8000 }); await p.waitForSelector('.intro', { state: 'detached', timeout: 15000 }); ok('left alone it ends by itself (about 5.5 s, sooner on a phone that is too slow)');
   // 3. Escape skips; the button is there and big enough
   await p.evaluate(() => INTRO.start({ force: true })); await p.waitForSelector('.intro .skip'); const box = await p.locator('.intro .skip').boundingBox(); assert(box.height >= 44 && box.width >= 44, 'skip button size ' + JSON.stringify(box)); await p.keyboard.press('Escape'); await p.waitForSelector('.intro', { state: 'detached', timeout: 3000 }); ok('Escape skips; the Skip button is at least 44 px');
   // 4. the switches
@@ -53,11 +54,12 @@ const V5 = { v: 1, current: 6, done: { '1-am': '2026-12-11' }, log: [{ day: 1, s
   // (f) v6.2: the jingle comes first, the clip starts about 4.0 s (morning) / 4.8 s (evening) after the jingle began; if the clip fails, the jingle is stopped (it must not run into the voice line)
   const go = async (p, slot) => { await p.goto(url); await p.waitForSelector('#view h1'); await p.getByRole('button', { name: 'Open ' + slot, exact: true }).first().click(); };
   const hook = () => { window.PL = []; window.EL = []; const pl = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.EL.push(this); window.PL.push({ s: (this.currentSrc || this.src).replace(/^.*\//, ''), t: performance.now(), vol: this.volume }); return pl.apply(this, arguments); }; };
-  for (const [slot, name, at] of [['morning', 'am', 4000], ['evening', 'pm', 4800]]) {
-    p = await open({}, { state: V5, intro: 'off' }); await p.context().addInitScript(hook); await go(p, slot); await p.waitForFunction(() => window.PL && window.PL.some(x => /\.mp4$/.test(x.s)), null, { timeout: 12000 });
-    const L = await p.evaluate(() => window.PL), j = L.find(x => /jingle/.test(x.s)), c = L.find(x => /\.mp4$/.test(x.s)); assert(j && c && j.s === name + '-start-jingle.m4a', JSON.stringify(L)); const gap = c.t - j.t; assert(gap >= at - 100 && gap <= at + 700, `clip ${gap} ms after the jingle, wanted ${at}`); assert(j.vol === 0.9);
-    ok(`${slot}: the jingle first (volume 0.9), the clip ${Math.round(gap)} ms after it (wanted ${at})`); await p.context().close();
+  const withJingles = async p => p.context().route('**/media/slots.json', r => r.fulfill({ contentType: 'application/json', body: '{"clips":["am-start","pm-start","am-end","pm-end"],"audio":[],"jingles":["am-start-jingle.m4a","pm-start-jingle.m4a"]}' }));
+  for (const [slot, name, at] of [['morning', 'am', 0], ['evening', 'pm', 0], ['morning', 'am', 1500]]) {
+    p = await open({}, { state: V5, intro: 'off' }); await withJingles(p); await p.context().addInitScript(hook); if (at) await p.context().addInitScript(n => { window.addEventListener('DOMContentLoaded', () => { MEDIA.JINGLE.clipAtMs.am = n; }); }, at); await go(p, slot); await p.waitForFunction(() => window.PL && window.PL.some(x => /\.mp4$/.test(x.s)), null, { timeout: 12000 });
+    const L = await p.evaluate(() => window.PL), j = L.find(x => /jingle/.test(x.s)), c = L.find(x => /\.mp4$/.test(x.s)); assert(j && c && j.s === name + '-start-jingle.m4a', JSON.stringify(L)); const gap = c.t - j.t; assert(gap >= at - 150 && gap <= at + 250, `clip ${gap} ms after the jingle, wanted ${at}`); assert(j.vol === 0.9);
+    ok(`${slot}: jingle (volume 0.9) and clip start ${Math.round(gap)} ms apart (wanted ${at}; ${at ? 'configured offset' : 'together'})`); await p.context().close();
   }
-  blockedClip = true; p = await open({}, { state: V5, intro: 'off' }); await p.context().addInitScript(hook); await p.context().route('**/clips/*.mp4', r => r.abort()); await goMorning(p); await p.waitForTimeout(5500);
+  blockedClip = true; p = await open({}, { state: V5, intro: 'off' }); await withJingles(p); await p.context().addInitScript(hook); await p.context().route('**/clips/*.mp4', r => r.abort()); await goMorning(p); await p.waitForTimeout(5500);
   assert(await p.evaluate(() => { const a = window.PL.find(x => /jingle/.test(x.s)); return !a || window.EL.every(e => e.paused); }) && !(await p.evaluate(() => MEDIA.has('am-start')))); ok('clip fails: no clip, the app voice line is back, nothing from the jingle is left playing'); await p.context().close(); blockedClip = false;  await b.close(); s.close();
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

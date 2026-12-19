@@ -22,9 +22,9 @@ console.log(`PASS  orbit: ${ids.length} screens x 2 pictures x 73 angles (${n} c
 // the intro's own pose
 for (let i = 0; i <= 10; i++) { const T = POSES.pose('intro-stand', i / 10, {}); for (const k of R.names) for (const p of [T[k].head, T[k].tail]) assert(p.every(Number.isFinite) && p[1] > -0.02, 'intro pose broken at ' + i); }
 console.log('PASS  intro pose: finite, above the floor, 11 moments');
-// the camera path of the intro: smooth, one full turn, starts at a three-quarter view, ends in front
-require('../intro.js'); const S = INTRO.scene; let last = S(0).deg, top = 0;
+// the camera path of the intro: smooth, one full turn, starts in front, ends in front (360 degrees)
+require('../intro.js'); const S = INTRO.scene; let last = S(0).deg, top = 0, zmin = 1;
 assert.equal(S(0).morph, 0); assert.equal(S(1.99).morph, 0, 'the first 2 s are the normal guy'); assert(S(2.2).morph > 0 && S(2.2).morph < 1.2);
-for (let t = 0; t <= 5.0001; t += 0.02) { const s = S(t); top = Math.max(top, s.morph); assert(s.deg >= last - 1e-9, 'camera goes backwards at ' + t); assert(Math.abs(s.deg - last) / 0.02 < 135 || t === 0, 'camera too fast at ' + t); last = s.deg; assert(s.zoom > 0.8 && s.zoom <= 1); }
-assert(Math.abs(S(3.9).morph - 1) < 0.01 && Math.abs(S(5).morph - 1) < 0.01, 'ends trained'); assert(top > 1.08 && top < 1.2, 'a little pump above 1: ' + top); assert(Math.abs(S(5).deg - 360) < 0.01 && Math.abs(S(0).deg + 50) < 0.01); assert.equal(S(0).flex, 0); assert(S(4).flex > 0.99);
-console.log('PASS  intro timeline: normal guy for 2 s, pump to ' + top.toFixed(2) + ', trained at the end; one smooth turn from -50 to 360 degrees, never faster than 135 deg/s');
+for (let t = 0; t <= 5.5001; t += 0.02) { const s = S(t); top = Math.max(top, s.morph); assert(s.deg >= last - 1e-9, 'camera goes backwards at ' + t); assert(Math.abs(s.deg - last) / 0.02 < 135 || t === 0, 'camera too fast at ' + t); last = s.deg; assert(s.zoom > 0.8 && s.zoom <= 1);  zmin = Math.min(zmin, s.zoom); }
+assert(Math.abs(S(3.9).morph - 1) < 0.01 && Math.abs(S(5.5).morph - 1) < 0.01, 'ends trained'); assert(top > 1.08 && top < 1.2, 'a little pump above 1: ' + top); assert(Math.abs(S(5.5).deg - 360) < 0.01 && Math.abs(S(0).deg) < 0.01 && S(2.75).deg > 90 && S(2.75).deg < 200 && S(3.6).deg > 180 && S(3.6).deg < 270); assert.equal(S(0).flex, 0); assert(S(4).flex > 0.99);
+console.log('PASS  intro timeline: normal guy for 2 s, pump to ' + top.toFixed(2) + ', trained at the end; one smooth full turn, 0 to 360 degrees (with side and back views), never faster than 135 deg/s');

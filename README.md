@@ -9,7 +9,7 @@ A 90-day bodyweight plan: 10 minutes in the morning, 10 in the evening. Plain HT
 | `body.js`, `poses.js`, `body-skel.js` | The 3D man's movement: a few body-language numbers per exercise, turned into a skeleton with planted hands and feet |
 | `man.js`, `man/` | Draws the 3D man with plain WebGL (`tools/build-man.py` makes `man/`) |
 | `flat.js` | The same man drawn in 2D, for phones without WebGL or too slow for it |
-| `intro.js` | The opening scene (about 5 s, real-time 3D: belly to muscle, camera round him), once a day, skippable |
+| `intro.js` | The opening scene (about 5.5 s, real-time 3D: belly to muscle, one full turn of the camera round him), at every opening of the app, tap to skip |
 | `media.js`, `media/` | Slots for the four bathroom clips and the intro sounds. A slot with no file does nothing. `media/README.md` says how to fill one; `media/PAID-CLIPS-PLAN.md` is the plan and price for making the clips |
 | `figures.js` | Labels for each step of the movement (and the old 2D poses) |
 | `LICENCES.md` | Where every part comes from |

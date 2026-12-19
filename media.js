@@ -24,17 +24,17 @@
   }
   /* clip(name, cb): shows the clip over whatever is on screen, once it is ready. The app behind does not wait. cb runs when it ends or is skipped; it does not run when there is no clip. */
   /* Jingles (v6.1 slot): a short sound for the start of a workout, played together with the bathroom clip. To fill it: put jingles/am-start-jingle.m4a (and/or pm-start-jingle.m4a; .mp3 .ogg .wav also work) in the folder and list the file name in media/slots.json: "jingles": ["am-start-jingle.m4a"]. Not listed or missing = nothing plays and nothing is requested. Timing and level: change JINGLE. */
-  /* v6.2: the jingle plays FIRST, the clip starts clipAtMs after the jingle began (about 1 s after its last hit: morning jingle 4.6 s long, evening 5.0 s). Level 0.9 (0.7 if too loud, never higher). If the clip never shows (error or too slow) the jingle is stopped, so it can never run into the app's own voice line. */
-  const JINGLE = { volume: 0.9, delayMs: 0, clipAtMs: { am: 4000, pm: 4800 }, startWaitMs: 1500 };
+  /* v6.3: the jingle and the clip start at the SAME moment (clipAtMs = 0 for am and pm; both are loaded first, then both are started together). clipAtMs is how many ms the clip starts AFTER the jingle (v6.2 had 4000 / 4800 = jingle first); change it per period here, nothing else needs touching. Needs the quiet "under the clip" jingle files, the old ones would drown the voice. Level 0.9 (0.7 if too loud, never higher). If the clip never shows (error or too slow) the jingle is stopped, so it can never run into the app's own voice line. */
+  const JINGLE = { volume: 0.9, clipAtMs: { am: 0, pm: 0 }, startWaitMs: 1500 };
   function jingle(name) {
     const f = have.jingles.find(x => x.startsWith(name + '-jingle.')); if (!f || !enabled() || !soundOn() || typeof Audio !== 'function') return null;
-    const a = new Audio('jingles/' + f); a.volume = JINGLE.volume; let done = false, res; const j = { a, started: new Promise(r => { res = r; }), stop() { if (done) return; done = true; try { a.pause(); } catch (e) { /* */ } res(null); } };
-    a.addEventListener('canplaythrough', () => setTimeout(() => { if (done) return; const p = a.play(); const t = performance.now(); if (p && p.then) p.then(() => res(t), () => res(null)); else res(t); }, JINGLE.delayMs), { once: true });
-    a.addEventListener('error', () => res(null)); setTimeout(() => res(null), JINGLE.startWaitMs + JINGLE.delayMs + 1000);
+    const a = new Audio('jingles/' + f); a.volume = JINGLE.volume; a.preload = 'auto'; let done = false, res; // ready: true when loaded, false when it failed or is too slow; play() starts it, the clip decides when
+    const j = { a, ready: new Promise(r => { res = r; }), play() { if (done) return; try { const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } }, stop() { if (done) return; done = true; try { a.pause(); } catch (e) { /* */ } res(false); } };
+    a.addEventListener('canplaythrough', () => res(true), { once: true }); a.addEventListener('error', () => res(false)); setTimeout(() => res(false), JINGLE.startWaitMs);
     return j;
   }
   function clip(name, cb) {
-    const c = CLIPS[name]; if (!c || !enabled() || now || !doc || typeof doc.createElement !== 'function') return false; const jg = jingle(name);
+    const c = CLIPS[name]; if (!c || !enabled() || now || !doc || typeof doc.createElement !== 'function') return false; let jg = jingle(name);
     if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) { jg && jg.stop(); return false; }
     if (!have.clips.includes(name)) { jg && jg.stop(); return false; } // no file delivered for this slot: nothing happens
     const v = doc.createElement('video'); v.className = 'clipvideo'; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = c.src;
@@ -45,8 +45,9 @@
     const show = () => {
       if (over || shown) return; shown = true; el.append(v); el.insertAdjacentHTML('beforeend', `<p class="say" aria-live="polite">${c.say}</p><button class="skip" type="button">Skip</button>`);
       el.addEventListener('click', () => stop(false)); doc.addEventListener('keydown', key); doc.body.append(el); el.querySelector('.skip').focus({ preventScroll: true });
-      v.muted = audioOk; clearTimeout(timer); const begin = () => { if (over) return; const p = v.play(); if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => stop(false)); }); if (audioOk) { a.currentTime = 0; a.play().catch(() => {}); } };
-      if (!jg) begin(); else jg.started.then(t => { if (!over) go = setTimeout(begin, t == null ? 0 : Math.max(0, t + (JINGLE.clipAtMs[name.slice(0, 2)] || 0) - performance.now())); });
+      v.muted = audioOk; clearTimeout(timer); const begin = () => { if (over) return; const first = jg && (JINGLE.clipAtMs[name.slice(0, 2)] || 0) > 0; if (jg && !first) jg.play(); /* together: the jingle and the clip start in the same breath */ if (first) { jg.play(); go = setTimeout(playClip, JINGLE.clipAtMs[name.slice(0, 2)]); } else playClip(); }, playClip = () => { if (over) return; const p = v.play(); if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => stop(false)); }); if (audioOk) { a.currentTime = 0; a.play().catch(() => {}); } };
+      if (!jg) begin(); else jg.ready.then(ok => { if (over) return; if (!ok) jg.stop(); begin2(ok); }); // jingle too slow or broken: the clip goes on without it
+      function begin2(ok) { if (!ok) jg = null; begin(); }
     };
     const timer = setTimeout(() => stop(false), 4000); // not ready in 4 s: forget it
     v.addEventListener('error', () => { over || stop(false); }); v.addEventListener('ended', () => stop(true)); v.addEventListener('canplay', show, { once: true });
