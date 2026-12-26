@@ -1,11 +1,15 @@
 // Keeps the whole app on the phone. Change VERSION whenever any file changes, so phones fetch the new one.
-const VERSION = 'floor90-6.3.1';
+const VERSION = 'floor90-6.4';
 const FILES = ['./', 'index.html', 'style.css', 'exercises.js', 'program.js', 'figures.js', 'body-skel.js', 'body.js', 'poses.js', 'man.js', 'flat.js', 'motion.js', 'man/man.bin', 'media.js', 'media/slots.json', 'intro.js', 'music.js', 'voice/clips.js', 'guide.js', 'coach.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'voice/clips.bin', 'music/track-1-work.m4a', 'music/track-1-rest.m4a', 'music/track-2-work.m4a', 'music/track-2-rest.m4a', 'music/cue-down.m4a', 'music/cue-up.m4a', 'music/cue-go.m4a'];
+// Roll (3.8 MB) is NOT in FILES: addAll is all-or-nothing, and a slow or failed song must never block an install or an update. See install and fetch below.
+const ROLL = 'music/track-3-roll.m4a';
 // The clips and sounds that have been delivered are listed in media/slots.json: they are kept for offline use too (a list entry without a file is ignored). See media.js.
 const slotFiles = j => [...(j.clips || []).map(n => `clips/${n}.mp4`), ...(j.audio || []).map(n => `audio/${n}.m4a`), ...(j.jingles || []).map(n => `jingles/${n}`)].filter(f => /^(clips|audio)\/[a-z-]+\.(mp4|m4a)$|^jingles\/(am|pm)-start-jingle\.(m4a|mp3|ogg|wav)$/.test(f));
-self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(async c => { await c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))); try { const j = await (await c.match('media/slots.json')).json(); await Promise.all(slotFiles(j).map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => {}))); } catch (e) { /* no list, no extra files */ } }).then(() => self.skipWaiting())));
+// Roll: copy it from the previous version's cache if it is there (local, quick); otherwise ask for it in the background without holding the install. If that fails or the worker is stopped first, the fetch handler keeps it the first time the app asks for it.
+async function keepRoll(c) { try { for (const k of await caches.keys()) { if (k === VERSION || !k.startsWith('floor90-')) continue; const r = await (await caches.open(k)).match(ROLL); if (r) { await c.put(ROLL, r); return; } } c.add(new Request(ROLL, { cache: 'reload' })).catch(() => {}); } catch (e) { /* no song yet, not an error */ } }
+self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(async c => { await c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))); await keepRoll(c); try { const j = await (await c.match('media/slots.json')).json(); await Promise.all(slotFiles(j).map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => {}))); } catch (e) { /* no list, no extra files */ } }).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('floor90-') && n !== VERSION).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(VERSION).then(async c => (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('index.html')) || fetch(e.request)));
+  e.respondWith(caches.open(VERSION).then(async c => (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('index.html')) || fetch(e.request).then(r => { if (r.ok && r.status === 200 && new URL(e.request.url).pathname.endsWith(ROLL)) c.put(ROLL, r.clone()).catch(() => {}); return r; })));
 });

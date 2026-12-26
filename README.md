@@ -14,7 +14,7 @@ A 90-day bodyweight plan: 10 minutes in the morning, 10 in the evening. Plain HT
 | `figures.js` | Labels for each step of the movement (and the old 2D poses) |
 | `LICENCES.md` | Where every part comes from |
 | `motion.js` | Timing: one clock for the rep counter and the figure |
-| `music.js`, `music/` | Background music in time with the exercise: WORK and REST layers, beat grid in `music/MUSIC.md` |
+| `music.js`, `music/` | Background music in time with the exercise: WORK and REST layers (tracks 1, 2) or one song with a lower REST gain (track 3, Roll), beat grid in `music/MUSIC.md` |
 | `guide.js` | What the coach says and on which second (a plan for every part of a session) |
 | `coach.js` | The audio clock: plays the voice, the beeps and the cues exactly on time |
 | `voice/` | The recorded voice: every sentence as a small clip (`tools/make-voice.py`, see `voice/VOICE.md`) |
@@ -22,6 +22,8 @@ A 90-day bodyweight plan: 10 minutes in the morning, 10 in the evening. Plain HT
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline use and the home-screen icon |
 
 Version 6 look: `tools/restyle-man.py` paints the one character (beard, grey hair, yellow shorts) onto the mesh; `man.js` blends two bodies (`body(0)` normal guy, `body(1)` trained); `POSES.orbit` walks the camera round him in the exercise screens (More: switch off); the Today screen and the other browsing screens are pastel, the workout stays dark.
+
+**Offline and Roll:** the 3.8 MB song is deliberately not in `FILES` (that list is all-or-nothing: one failed file would stop the whole install or update). The install copies it from the previous version's cache if it is there, otherwise asks for it in the background without waiting. If that did not finish, the first time the owner picks Roll (More) or plays it online the service worker keeps it. Offline and never fetched: the session runs with voice and no music.
 
 Change `VERSION` in `sw.js` every time a file changes, or phones keep the old version.
 

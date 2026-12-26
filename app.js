@@ -17,7 +17,7 @@
     for (const [k, v] of Object.entries(x.swaps || {})) if (Object.hasOwn(EXERCISES, k) && P.chain(k).includes(v)) s.swaps[k] = v;
     ['sound', 'vibrate', 'music', 'orbit', 'intro', 'clips', 'safetyOk'].forEach(k => { if (typeof x[k] === 'boolean') s[k] = x[k]; });
     if (x.voice === false || ['off', 'short', 'full'].includes(x.voice)) s.voice = x.voice || 'off'; // version 4 saved true or false; true becomes the full guide
-    if ([1, 2, 3].includes(x.vol)) s.vol = x.vol; if ([1, 2].includes(x.track)) s.track = x.track;
+    if ([1, 2, 3].includes(x.vol)) s.vol = x.vol; if ([1, 2, 3].includes(x.track)) s.track = x.track;
     const a = x.active; if (a && day(a.day) && (a.slot === 'am' || a.slot === 'pm') && Number.isInteger(a.step) && a.step >= 0 && a.step < 20 && Array.isArray(a.did)) s.active = { day: a.day, slot: a.slot, step: a.step, did: a.did.filter(n => Number.isInteger(n) && n >= 0 && n < 20) };
     if (Array.isArray(x.off)) s.off = [...new Set(x.off.filter(date))];
     if (date(x.gapOk)) s.gapOk = x.gapOk;
@@ -186,7 +186,7 @@
       <button class="wide" data-x="sound" aria-pressed="${S.sound}">Sound: ${S.sound ? 'on' : 'off'}</button><button class="wide" data-x="vibrate" aria-pressed="${S.vibrate}">Vibration: ${S.vibrate ? 'on' : 'off'}</button>
       <h2>Music in a workout</h2><button class="wide" data-x="music" aria-pressed="${S.music}">Music: ${S.music ? 'on' : 'off'}</button>
       <div class="seg" role="group" aria-label="Music volume">${['Quiet', 'Medium', 'Loud'].map((t, i) => `<button data-x="vol" data-v="${i + 1}" aria-pressed="${S.vol === i + 1}">${t}</button>`).join('')}</div>
-      <div class="seg two" role="group" aria-label="Music track">${[1, 2].map(n => `<button data-x="track" data-v="${n}" aria-pressed="${S.track === n}">Track ${n}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Music track">${[1, 2, 3].map(n => `<button data-x="track" data-v="${n}" aria-pressed="${S.track === n}">${n === 3 ? 'Roll' : 'Track ' + n}</button>`).join('')}</div>
       <h2>Look</h2><button class="wide" data-x="orbit" aria-pressed="${S.orbit}">Camera round him: ${S.orbit ? 'slowly circles' : 'fixed'}</button>
       <button class="wide" data-x="intro" aria-pressed="${S.intro}">Opening scene: ${S.intro ? 'every time the app opens' : 'off'}</button><button class="wide" data-x="introplay">Watch the opening scene</button>${S.intro && introWhy() ? `<p class="soft">Last opening: ${introWhy()}</p>` : ''}
       <button class="wide" data-x="clips" aria-pressed="${S.clips}">Short clips at start and end: ${S.clips ? 'on' : 'off'}</button>
@@ -343,7 +343,7 @@
     resume: () => { const a = S.active; needSafety(() => startPlay(a.day, a.slot, a)); }, forget: () => { S.active = null; save(); draw(); },
     next: () => { S.current++; while (bothDone(S.current) && S.current < P.DAYS) S.current++; save(); draw(); },
     back7: () => setDay(S.current - 7), repeat: () => setDay(64), setday: v => setDay(+v), gapok: () => { S.gapOk = S.log[S.log.length - 1].date; save(); draw(); },
-    sound: () => { S.sound = !S.sound; save(); drawMore(); }, music: () => { S.music = !S.music; save(); drawMore(); }, vol: v => { S.vol = +v; save(); drawMore(); }, track: v => { S.track = +v; save(); drawMore(); }, vibrate: () => { S.vibrate = !S.vibrate; save(); drawMore(); if (S.vibrate) buzz(80); },
+    sound: () => { S.sound = !S.sound; save(); drawMore(); }, music: () => { S.music = !S.music; save(); drawMore(); }, vol: v => { S.vol = +v; save(); drawMore(); }, track: v => { S.track = +v; save(); drawMore(); if (S.track === 3) fetch('music/track-3-roll.m4a').then(r => r.arrayBuffer()).catch(() => {}); }, /* Roll: fetch the song now, so the service worker keeps it for offline use */ vibrate: () => { S.vibrate = !S.vibrate; save(); drawMore(); if (S.vibrate) buzz(80); },
     voice: v => { S.voice = v; save(); drawMore(); },
     orbit: () => { S.orbit = !S.orbit; save(); MOTION.setOrbit(S.orbit); drawMore(); }, intro: () => { S.intro = !S.intro; save(); drawMore(); }, clips: () => { S.clips = !S.clips; save(); drawMore(); }, introplay: () => INTRO.start({ force: true }),
     testvoice: () => COACH.test(ok => { if (!ok && location.hash === '#more' && !sheet.open) alertSheet('No sound', 'The app could not play its voice. Check that the phone is not on silent and that the media volume is up. The workout still works with vibration.'); }),

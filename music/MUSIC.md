@@ -1,6 +1,6 @@
 # Music
 
-Version 3 (app v6, 2026-12-19) is alternative rock. Same files, same names, same grid, loop points and cue timing as version 2, so the app code does not change: two layers per track, WORK and REST, that run together at exactly 120 BPM. The version 1 files are at the bottom; delete them once the app has switched.
+Tracks 1 and 2 (version 3, app v6, 2026-12-19) are alternative rock. Same files, same names, same grid, loop points and cue timing as version 2, so the app code does not change: two layers per track, WORK and REST, that run together at exactly 120 BPM. The version 1 files are at the bottom; delete them once the app has switched.
 
 ## Layers
 
@@ -53,9 +53,30 @@ for (const [buf, gain] of [[work, workGain], [rest, restGain]]) {
 - They are the note A, which belongs to both keys. The nearest beep is 494 Hz or 392 Hz, 2 semitones from the Up cue.
 - They are balanced for the same volume as the WORK layer. Send them through the same volume setting as the music, but not through the part that lowers the music under beeps and voice.
 
+## Track 3: "Roll FRUXDELUX" (app v6.4)
+
+The owner's own song, made with Suno (created 2025-11-26; made during a paid Suno Pro month (20 Nov - 20 Dec 2025, receipt checked 2026-12-26)). It is **not** synthesised in this project and it has **one** file, no WORK/REST pair.
+
+| | |
+|---|---|
+| File | `track-3-roll.m4a`, SHA-256 `99FB1FAC5B4D2EEF16FBCD2D2A99CA8B426F7BF45F758304FDC8FCAE295E8DE4` |
+| Format | AAC-LC, 48 kHz stereo, 127 kbit/s, 237.0 s, 3,821,880 bytes (tags: title and artist only; audio stream identical to the original download) |
+| Tempo | 119.69 BPM in the original, played 0.26 % faster so it is exactly 120 BPM (pitch +4 cents). Nothing cut, rearranged, filtered or compressed |
+| Loudness | -16.0 LUFS (like the WORK layers), true peak -2.6 dBTP |
+| Loop | `loopStart = 0.5`, `loopEnd = 236.5` (236 s = 118 bars). Same grid as tracks 1 and 2: bar 1 at 0.5 s, a bar every 2 s, a beat every 0.5 s |
+| Memory | about 91 MB decoded. Only the chosen track is ever decoded; the old buffers are released first |
+| Key | F minor |
+
+How the app plays it differs from tracks 1 and 2 (all in `music.js`, table `TRACKS`):
+
+- **One source, one gain.** WORK = gain 1.0, REST = gain 0.63 (-4 dB), linear ramps over the same times as the layer crossfade of tracks 1 and 2. The song runs on through every rest.
+- **Ducking under the voice (Roll only):** the depth is the same (0.3 / 0.5), the edges are slower: starts 0.08 s before the word, attack 0.025 s, hold 0.10 s, release 0.25 s, dips closer than 0.7 s are joined, and a peaking EQ at 1800 Hz (Q 0.7) goes 0 to -6 dB with the same timing. The EQ stays at 0 dB for tracks 1 and 2.
+- **Cue sounds** (note A) are played at `playbackRate 1.0595` (B flat) on Roll, because the song is in F minor.
+- **Download:** the song is not in the `FILES` list of `sw.js`, so a slow or failed 3.8 MB download can never block an install or update. See "Offline" in `README.md`.
+- At the end of the song there is about 0.75 s of near silence, then the soft intro starts again; the beat stays on the grid.
 ## Source and licence
 
-Everything here was composed and synthesised in code for this app (version 2 on 2026-12-17, version 3 rock on 2026-12-19, guitars and drums modelled in numpy: `rock.py` in the sound workspace) by the project's AI sound agent. It uses no samples, no soundfonts, no generated-music service and no third-party recordings. No third-party licence or credit applies. This repository has no licence file, so nothing here grants other people reuse rights.
+Everything here except track 3 was composed and synthesised in code for this app (version 2 on 2026-12-17, version 3 rock on 2026-12-19, guitars and drums modelled in numpy: `rock.py` in the sound workspace) by the project's AI sound agent. It uses no samples, no soundfonts, no generated-music service and no third-party recordings. No third-party licence or credit applies. This repository has no licence file, so nothing here grants other people reuse rights.
 
 ## Version 1 (until the app has switched)
 
